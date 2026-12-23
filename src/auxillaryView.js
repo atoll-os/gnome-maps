@@ -36,6 +36,11 @@ export class AuxillaryView extends Gtk.Grid {
         this._mapView = mapView;
     }
 
+    // the view of the place shown last
+    get placeView() {
+        return this._placeBin.child;
+    }
+
     focusStartEntry() {
         this._routeView.focusStartEntry();
     }

@@ -116,6 +116,23 @@ button.card.circular {
   }
 }
 
+/* 48 px for a finger */
+.touch-target {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.touch-target.pill {
+  min-height: 28px;
+}
+
+.sheet-bar-handle {
+  min-width: 54px;
+  min-height: 6px;
+  border-radius: 3px;
+  background-color: alpha(currentColor, .25);
+}
+
 .dim-spinbutton spinbutton text {
   opacity: 0.5;
 }

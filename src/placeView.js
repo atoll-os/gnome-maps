@@ -145,6 +145,7 @@ export class PlaceView extends Gtk.Box {
         }
 
         this.updatePlaceDetails();
+        this._initAdaptive();
 
         this._place.connect('notify::location', () => this._updateLocation());
         this._infoToggles.connect('notify::active',
@@ -152,6 +153,25 @@ export class PlaceView extends Gtk.Box {
         this._departuresArrivals.connect('row-activated', (listBox, row) => {
             this._onJunctureRowActivated(row);
         });
+    }
+
+    // leave space for the handle and the close button of the bottom sheet
+    _initAdaptive() {
+        const application = Application.application;
+        const update = () => {
+            const adaptive = application.adaptive_mode;
+
+            this._titleBox.margin_top = adaptive ? 30 : 12;
+            this._heading.margin_end = adaptive ? 54 : 0;
+        };
+
+        this.connect('map', () => {
+            update();
+            this._adaptiveId =
+                application.connect('notify::adaptive-mode', update);
+        });
+        this.connect('unmap', () => application.disconnect(this._adaptiveId));
+        update();
     }
 
     _getRouteTypeForSelectedToggle() {
@@ -193,6 +213,23 @@ export class PlaceView extends Gtk.Box {
 
     get place() {
         return this._place;
+    }
+
+    // the name of the place, or what it is when it has none
+    get displayName() {
+        return this._title.visible ? this._title.label :
+                                     this.place.coordinatesDescription;
+    }
+
+    // one line about the place
+    get summary() {
+        if (this._sourceBox.visible)
+            return this._sourceLabel.label;
+
+        if (this.place.isRawCoordinates)
+            return this.place.coordinatesDescription;
+
+        return new PlaceFormatter(this.place).getDetailsString();
     }
 
     get content() {
@@ -364,6 +401,12 @@ export class PlaceView extends Gtk.Box {
         } else {
             this._sourceBox.visible = false;
         }
+
+        this.emit('details-changed');
+    }
+
+    refresh() {
+        this._populate(this._place);
     }
 
     _showTransitousAttribution(arrivals = false) {
@@ -1140,16 +1183,21 @@ export class PlaceView extends Gtk.Box {
 
     /* called when the place is edited via the OSM edit dialog */
     _onPlaceEdited() {
-        this._populate(this._place);
+        this.refresh();
     }
 }
 GObject.registerClass({
+    Signals: {
+        // the name or the type of the place was updated
+        'details-changed': {}
+    },
     Template: 'resource:///org/gnome/Maps/ui/place-view.ui',
     InternalChildren: [
         'mainBox',
         'spinner',
         'thumbnail',
         'thumbnailSeparator',
+        'heading',
         'title',
         'icon',
         'secondaryIcon',

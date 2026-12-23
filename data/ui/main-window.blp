@@ -43,7 +43,9 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
     setters {
       multiLayoutView.layout-name: "narrow";
       actionBar.visible: true;
-      closeSidebarButton.visible: false;
+      closeSidebarButton.icon-name: "window-close-symbolic";
+      closeSidebarButton.tooltip-text: _("Close");
+      sidebarHeaderBar.show-end-title-buttons: false;
     }
   }
 
@@ -76,14 +78,23 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
 
         content: Adw.BottomSheet bottomSheet {
           show-drag-handle: true;
+          modal: false;
+          reveal-bottom-bar: false;
 
           content: Adw.LayoutSlot {
             id: "primary";
           };
 
-          sheet: Adw.LayoutSlot {
-            id: "secondary";
+          sheet: Adw.Clamp sheetClamp {
+            orientation: vertical;
+            unit: px;
+
+            child: Adw.LayoutSlot {
+              id: "secondary";
+            };
           };
+
+          bottom-bar: $Gjs_SheetBar sheetBar {};
         };
       }
 
@@ -132,9 +143,9 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
       }
 
       [secondary]
-      Adw.ToolbarView {
+      Adw.ToolbarView sidebarToolbarView {
         [top]
-        Adw.HeaderBar {
+        Adw.HeaderBar sidebarHeaderBar {
           show-title: false;
 
           [start]
