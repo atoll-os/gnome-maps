@@ -236,19 +236,23 @@ button.card.circular {
   padding-top: 24px;
 }
 
-.search-results list {
+.search-results list,
+.route-results list {
   background: none;
 }
 
-.search-results .places {
+.search-results .places,
+.route-results .places {
   margin: 0 6px 6px;
 }
 
-.search-results .places > row {
+.search-results .places > row,
+.route-results .places > row {
   padding: 3px 6px;
 }
 
-.search-results row {
+.search-results row,
+.route-results row {
   min-height: 38px;
   border-radius: 9px;
 }

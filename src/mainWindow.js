@@ -801,6 +801,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._headerBar.title_widget = null;
         this._searchRow.prepend(this._searchBar);
         this._searchBar.popover.sheet = this._resultsSheet;
+        this._auxillaryView.routeView.resultsBelow = true;
         this._updateHeaderBar();
         this.lookup_action('show-map-center').enabled = true;
         this.add_css_class('narrow');
@@ -827,6 +828,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._searchBar.set_margin_start(_PLACE_ENTRY_MARGIN);
         this._searchBar.set_margin_end(_PLACE_ENTRY_MARGIN);
         this._searchBar.popover.sheet = null;
+        this._auxillaryView.routeView.resultsBelow = false;
         this._searchRow.remove(this._searchBar);
         this._headerBar.title_widget = this._searchBar;
         this._updateHeaderBar();
