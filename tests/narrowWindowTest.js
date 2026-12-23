@@ -27,8 +27,9 @@ const JsUnit = imports.jsUnit;
 
 globalThis.windowSize = [360, 780];
 
+const {Application} = await import('../src/application.js');
 const {LATITUDE, LONGITUDE, application, assertFits, assertVisible, getY, mapView,
-       newPlace, run, settled, sheet, showRoute, until, window} =
+       newPlace, pressKey, run, settled, sheet, showRoute, until, window} =
     await import('./windowUtils.js');
 
 function findEntry(widget) {
@@ -40,6 +41,20 @@ function findEntry(widget) {
     }
 
     return null;
+}
+
+// the buttons that are hard to hit with a finger
+function findSmall(widget, small) {
+    for (const child of widget) {
+        if (child instanceof Gtk.Button && child.get_mapped()) {
+            const {width, height} = child.compute_bounds(window)[1].size;
+
+            if (width < 44 || height < 44)
+                small.push(`${child.icon_name} ${width}×${height}`);
+        } else {
+            findSmall(child, small);
+        }
+    }
 }
 
 const tests = {
@@ -157,6 +172,9 @@ const tests = {
         await settled();
         JsUnit.assertTrue(sheet.reveal_bottom_bar);
         JsUnit.assertTrue(window._sheetBar._title.label.includes('19'));
+        JsUnit.assertTrue('covers the search',
+                          sheet.bottom_bar_height >=
+                          window._bottomBars.get_height());
 
         window._sheetBar._closeButton.emit('clicked');
         await settled();
@@ -169,17 +187,79 @@ const tests = {
         await settled();
         JsUnit.assertTrue('planner', sheet.open);
 
-        const entry = findEntry(window._auxillaryView);
-        const controllers = entry.observe_controllers();
-
-        for (let i = 0; i < controllers.get_n_items(); i++) {
-            const controller = controllers.get_item(i);
-
-            if (controller instanceof Gtk.EventControllerKey)
-                controller.emit('key-pressed', Gdk.KEY_Escape, 0, 0);
-        }
+        pressKey(findEntry(window._auxillaryView), Gdk.KEY_Escape);
         await settled();
         JsUnit.assertFalse('planner closed', sheet.open);
+    },
+
+    async placeWithoutName() {
+        mapView.map.viewport.set_location(LATITUDE + .001, LONGITUDE);
+        await settled();
+        window.activate_action('show-map-center', null);
+        await settled();
+
+        const {location} = application.selected_place;
+
+        JsUnit.assertTrue(Math.abs(location.latitude - LATITUDE - .001) < 1e-4);
+        JsUnit.assertTrue(sheet.reveal_bottom_bar);
+        JsUnit.assertTrue(window._sheetBar._title.label.length > 0);
+    },
+
+    async placeFromContextMenu() {
+        const [x, y] = [100, 200];
+        const [latitude] =
+            mapView.map.viewport.widget_coords_to_location(mapView.map, x, y);
+
+        mapView._showContextMenuAt(x, y);
+        mapView.activate_action('view.show-place-here', null);
+        mapView._contextMenu.popdown();
+        await settled();
+        JsUnit.assertTrue(Math.abs(application.selected_place.location.latitude -
+                                   latitude) < 1e-6);
+    },
+
+    async moreInBar() {
+        const place = newPlace();
+
+        // no request to the routing service
+        Application.routingDelegator._graphHopper.fetchRoute = () => {};
+        mapView.showPlace(place);
+        await settled();
+
+        const buttons = window._sheetBar._buttons.child;
+
+        JsUnit.assertTrue(buttons._moreButton.visible);
+        buttons.activate_action('place.route-from-here', null);
+        await settled();
+        JsUnit.assertEquals(place.location.latitude,
+                            Application.routeQuery.points[0].place.location.latitude);
+        JsUnit.assertTrue('planner', sheet.open);
+    },
+
+    async buttonsForFingers() {
+        const small = [];
+
+        await settled();
+        findSmall(window._controls, small);
+        findSmall(window._bottomBars, small);
+        mapView.showPlace(newPlace());
+        await settled();
+        findSmall(window._sheetBar, small);
+        JsUnit.assertEquals('', small.join(', '));
+    },
+
+    async headerBarOnlyForWindowButtons() {
+        const settings = window.get_settings();
+        const layout = settings.gtk_decoration_layout;
+
+        try {
+            settings.gtk_decoration_layout = ':';
+            JsUnit.assertFalse(window._headerBar.visible);
+            settings.gtk_decoration_layout = ':close';
+            JsUnit.assertTrue(window._headerBar.visible);
+        } finally {
+            settings.gtk_decoration_layout = layout;
+        }
     },
 
     async favoriteInBarAndSheet() {

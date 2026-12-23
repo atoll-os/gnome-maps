@@ -44,6 +44,18 @@ const tests = {
         JsUnit.assertNull(application.selected_place);
     },
 
+    async searchInHeaderBar() {
+        const {popover} = window._searchBar;
+
+        JsUnit.assertEquals(window._searchBar, window._headerBar.title_widget);
+        JsUnit.assertFalse(window._bottomBars.visible);
+        window.activate_action('browse', null);
+        await settled();
+        JsUnit.assertTrue('popover', popover.visible);
+        JsUnit.assertFalse('sheet', window._resultsSheet.open);
+        popover.popdown();
+    },
+
     async placeInTheMiddle() {
         mapView.showPlace(newPlace(.002));
         await settled();

@@ -84,9 +84,7 @@ export class StoredRoute extends Place {
     }
 
     get uniqueID() {
-        return this._transportation + '-' + this.places.map(function(place) {
-            return [place.osmType, place.osmId].join('-');
-        }).join('-');
+        return this._transportation + '-' + this.places.map(place => place.uniqueID).join('-');
     }
 
     get containsCurrentLocation() {

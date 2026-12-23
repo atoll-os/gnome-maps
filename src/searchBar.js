@@ -107,7 +107,7 @@ export class SearchBar extends PlaceEntry {
          * or if a previous result is showing.
          * otherwise close the popover
          */
-        if (!this.popover.visible || !this.popover.isShowingPoiBrowser)
+        if (!this.popover.isShowing || !this.popover.isShowingPoiBrowser)
             this.browsePois();
         else
             this.popover.popdown();

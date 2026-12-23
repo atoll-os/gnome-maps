@@ -20,6 +20,7 @@ template $Gjs_SheetBar: Box {
 
   Box {
     spacing: 6;
+    vexpand: true;
 
     Box {
       orientation: vertical;
@@ -44,6 +45,17 @@ template $Gjs_SheetBar: Box {
           "dimmed",
         ]
       }
+    }
+
+    Button searchButton {
+      valign: center;
+      tooltip-text: _("Search");
+      icon-name: "system-search-symbolic";
+
+      styles [
+        "circular",
+        "touch-target",
+      ]
     }
 
     Button closeButton {

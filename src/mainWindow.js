@@ -162,7 +162,16 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         this._buttonPressGesture = new Gtk.GestureSingle();
         this._mapView.map.add_controller(this._buttonPressGesture);
-        this._buttonPressGesture.connect('begin', () => popover.popdown());
+        this._buttonPressGesture.connect('begin', () => this._endSearch());
+
+        const keyController =
+            new Gtk.EventControllerKey({ propagation_phase:
+                                         Gtk.PropagationPhase.CAPTURE });
+
+        keyController.connect('key-pressed', (controller, keyval) =>
+                              this._onSearchKeyPressed(keyval));
+        searchBar.add_controller(keyController);
+
         return searchBar;
     }
 
@@ -256,6 +265,9 @@ export class MainWindow extends Adw.ApplicationWindow {
                 accels: ['<Primary>L'],
                 onActivate: () => this._onGotoUserLocationActivate()
             },
+            'show-map-center': {
+                onActivate: () => this._mapView.showPlaceInTheMiddle()
+            },
             'goto-antipode-location': {
                 accels: ['<Primary>I'],
                 onActivate: () => this._mapView.gotoAntipode()
@@ -327,6 +339,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         };
 
         Utils.addActions(this, actions, Application.settings);
+        // a wide window has the context menu of the map
+        this.lookup_action('show-map-center').enabled = false;
     }
 
     _initSignals() {
@@ -401,6 +415,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     _initSheet() {
         this._sheetBar.connect('dismissed', () => this._onSheetBarDismissed());
+        this._sheetBar.connect('search', () => this._onFindActivate());
         this._auxillaryView.stack.connect('notify::visible-child-name',
                                           () => this._updateSheetBar());
         this._mapView.connect('notify::routeShowing',
@@ -414,6 +429,9 @@ export class MainWindow extends Adw.ApplicationWindow {
                 this._sheetClamp.maximum_size =
                     Math.max(surface.height * _SHEET_FRACTION,
                              _SHEET_MIN_HEIGHT);
+                // follows the on-screen keyboard, too
+                this._searchBar.popover.sheetHeight =
+                    surface.height * _SHEET_FRACTION;
             };
 
             surface.connect('notify::height', update);
@@ -456,6 +474,18 @@ export class MainWindow extends Adw.ApplicationWindow {
             reveal = false;
         }
 
+        // the search is below the bar
+        if (this._searching)
+            reveal = false;
+
+        // cover all of them, also with the lower bar of a route
+        const [, barsHeight] =
+            this._bottomBars.measure(Gtk.Orientation.VERTICAL, -1);
+
+        this._sheetBar.height_request =
+            Math.max(barsHeight - this._sheetBar.margin_top -
+                     this._sheetBar.margin_bottom, -1);
+
         this._bottomSheet.reveal_bottom_bar = reveal;
 
         /* on a small window the name of the place is next to the close button
@@ -468,12 +498,46 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._sidebarToolbarView.extend_content_to_top_edge = compact;
         this._backButton.visible = !compact && this._hasBackTarget();
 
-        // the bar lies over the action bar
-        this._actionBar.can_focus = !reveal;
-        this._actionBar.can_target = !reveal;
-        this._actionBar.update_state([Gtk.AccessibleState.HIDDEN], [reveal]);
+        // the bar lies over the search and the action bar
+        this._bottomBars.can_focus = !reveal;
+        this._bottomBars.can_target = !reveal;
+        this._bottomBars.update_state([Gtk.AccessibleState.HIDDEN], [reveal]);
 
         this._updateCoveredHeight();
+    }
+
+    /* make the search accessible while there is a place or a route. They are
+     * kept, and come back unless another place is chosen
+     */
+    _startSearch() {
+        if (!this.application.adaptive_mode || this._searching)
+            return;
+
+        this._bottomSheet.open = false;
+        this._searching = true;
+        this._updateSheetBar();
+    }
+
+    _endSearch() {
+        this._searchBar.popover.popdown();
+
+        if (!this._searching)
+            return;
+
+        this._searching = false;
+        this._updateSheetBar();
+    }
+
+    _onSearchKeyPressed(keyval) {
+        // the entry closes the results itself
+        if (keyval !== Gdk.KEY_Escape || !this._searching ||
+            this._searchBar.popover.isShowing)
+            return false;
+
+        this._endSearch();
+        this._mapView.map.grab_focus();
+
+        return true;
     }
 
     _onSheetBarDismissed() {
@@ -587,6 +651,8 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         this._searchBar = this._createSearchBar();
         this._headerBar.title_widget = this._searchBar;
+        this.get_settings().connect('notify::gtk-decoration-layout',
+                                    () => this._updateHeaderBar());
 
         Application.geoclue.connect('notify::state',
                                     this._updateLocationSensitivity.bind(this));
@@ -612,9 +678,25 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._headerBarRight.hide();
         this._searchBar.set_margin_start(0);
         this._searchBar.set_margin_end(0);
+        // the search is in reach of the thumb, its results open above it
+        this._headerBar.title_widget = null;
+        this._searchRow.prepend(this._searchBar);
+        this._searchBar.popover.sheet = this._resultsSheet;
+        this._updateHeaderBar();
+        this.lookup_action('show-map-center').enabled = true;
+        this.add_css_class('narrow');
+    }
+
+    // without the search it is only needed for the buttons of the window
+    _updateHeaderBar() {
+        const layout = this.get_settings().gtk_decoration_layout ?? '';
+
+        this._headerBar.visible = !this.application.adaptive_mode ||
+                                  /close|minimize|maximize/.test(layout);
     }
 
     _onBreakpointUnapplied() {
+        this._endSearch();
         this.application.adaptive_mode = false;
         this.splitView.show_sidebar = this._bottomSheet.open ||
                                       this._bottomSheet.reveal_bottom_bar;
@@ -625,6 +707,12 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._headerBarRight.show();
         this._searchBar.set_margin_start(_PLACE_ENTRY_MARGIN);
         this._searchBar.set_margin_end(_PLACE_ENTRY_MARGIN);
+        this._searchBar.popover.sheet = null;
+        this._searchRow.remove(this._searchBar);
+        this._headerBar.title_widget = this._searchBar;
+        this._updateHeaderBar();
+        this.lookup_action('show-map-center').enabled = false;
+        this.remove_css_class('narrow');
     }
 
     _saveWindowGeometry() {
@@ -678,16 +766,19 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _onFindActivate() {
+        this._startSearch();
         this._searchBar.grab_focus();
         this._searchBar.select_region(0, this._searchBar.text.length);
     }
 
     _onBrowseActivate() {
+        this._startSearch();
         this._searchBar.browsePois();
     }
 
     _onShowSearchResultsActivate() {
         if (this._searchBar.popover.numResults > 0) {
+            this._startSearch();
             this._searchBar.popover.showResult();
             this._searchBar.grab_focus();
         }
@@ -810,6 +901,7 @@ export class MainWindow extends Adw.ApplicationWindow {
      * starts small unless expand is set
      */
     _openAuxillary(expand) {
+        this._searching = false;
         this._updateSheetBar();
         if (!this.application.adaptive_mode)
             this.splitView.show_sidebar = true;
@@ -971,6 +1063,9 @@ GObject.registerClass({
                         'auxillaryViewContainer',
                         'bottomSheet',
                         'sheetBar',
+                        'resultsSheet',
+                        'bottomBars',
+                        'searchRow',
                         'sheetClamp',
                         'sidebarToolbarView',
                         'closeSidebarButton',

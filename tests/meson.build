@@ -3,7 +3,7 @@ tests = ['addressTest', 'boundingBoxTest', 'colorTest', 'downloadsTest', 'epafTe
          'utilsTest', 'urisTest', 'wikipediaTest']
 
 # these need a display
-window_tests = ['narrowWindowTest', 'wideWindowTest']
+window_tests = ['narrowSearchTest', 'narrowWindowTest', 'wideWindowTest']
 
 # suffix for source resources (so we get /org/gnome/Maps or
 # /org/gnome/Maps/Devel, depending on the profile)

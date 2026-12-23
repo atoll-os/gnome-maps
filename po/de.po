@@ -369,6 +369,19 @@ msgstr "Informationen zu dem gewählten Ort zeigen"
 msgid "Print Route"
 msgstr "Route drucken"
 
+#. Translators: This is a tooltip
+#: data/ui/place-buttons.blp
+msgid "More"
+msgstr "Mehr"
+
+#: data/ui/context-menu.blp:7
+msgid "Show Place Here"
+msgstr "Ort hier anzeigen"
+
+#: data/ui/main-window.blp:8
+msgid "Show Place at Map _Center"
+msgstr "Ort in der Karten_mitte anzeigen"
+
 #: data/ui/main-window.blp:47 src/sheetBar.js:58
 msgid "Close"
 msgstr "Schließen"

@@ -21,6 +21,7 @@
 
 
 import GeocodeGlib from 'gi://GeocodeGlib';
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
@@ -28,6 +29,7 @@ import {Application} from './application.js';
 import {OSMAccountDialog} from './osmAccountDialog.js';
 import {OSMEditDialog} from './osmEditDialog.js';
 import {PlaceStore} from './placeStore.js';
+import {RouteQuery} from './routeQuery.js';
 import {SendToDialog} from './sendToDialog.js';
 import * as Utils from './utils.js';
 
@@ -38,6 +40,7 @@ export class PlaceButtons extends Gtk.Box {
         this._mapView = mapView;
 
         this._initSignals();
+        this._initMenu();
         this._initAdaptive();
 
         if (place) {
@@ -57,8 +60,11 @@ export class PlaceButtons extends Gtk.Box {
 
         this._updateFavoriteButton(!!this._place.store);
 
-        this._editButton.visible =
+        this._canEdit =
             !!this._place.osmId && this._place.osmType !== GeocodeGlib.PlaceOsmType.UNKNOWN;
+        this._editButton.visible =
+            this._canEdit && !Application.application.adaptive_mode;
+        this._updateMenu();
 
         if (Utils.isLefthandTrafficForCountry(this._place.countryCode))
             this._routeButton.child.icon_name = 'route-button-lht-symbolic';
@@ -104,6 +110,42 @@ export class PlaceButtons extends Gtk.Box {
         this.initSendToButton(this._sendToButton);
     }
 
+    // what the context menu of the map has, for this place
+    _initMenu() {
+        const query = Application.routeQuery;
+
+        this._actions = new Gio.SimpleActionGroup();
+        Utils.addActions(this._actions, {
+            'route-from-here': {
+                onActivate: () => query.points[0].place = this._place
+            },
+            'add-intermediate-destination': {
+                onActivate: () => query.addPoint(-1).place = this._place
+            },
+            'route-to-here': {
+                onActivate: () => query.points.last().place = this._place
+            },
+            'copy-location': {
+                onActivate: () => this.get_clipboard().set(
+                    this._place.location.to_uri(GeocodeGlib.LocationURIScheme.GEO))
+            },
+            'edit': {
+                onActivate: () => this._onEditClicked()
+            }
+        }, null);
+        this.insert_action_group('place', this._actions);
+        this._moreButton.set_create_popup_func(() => this._updateMenu());
+    }
+
+    _updateMenu() {
+        const query = Application.routeQuery;
+
+        this._actions.lookup('add-intermediate-destination').enabled =
+            query.filledPoints.length >= 2 &&
+            query.points.length < RouteQuery.MAX_QUERY_POINTS;
+        this._actions.lookup('edit').enabled = this._canEdit;
+    }
+
     // large buttons, the route button as wide as possible, on a narrow window
     _initAdaptive() {
         const application = Application.application;
@@ -118,6 +160,11 @@ export class PlaceButtons extends Gtk.Box {
                 else
                     button.remove_css_class('touch-target');
             }
+
+            // there is no space for all of them
+            this._editButton.visible =
+                this._canEdit && !application.adaptive_mode;
+            this._moreButton.visible = application.adaptive_mode;
         };
 
         this.connect('map', () => {
@@ -210,7 +257,8 @@ GObject.registerClass({
     InternalChildren: [ 'routeButton',
                         'sendToButton',
                         'favoriteButton',
-                        'editButton' ],
+                        'editButton',
+                        'moreButton' ],
     Signals: {
         /* Emitted when the Edit dialog is closed, because the place details
            might have changed and the parent PlaceBar/PlaceView needs

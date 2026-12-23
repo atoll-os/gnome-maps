@@ -6,6 +6,7 @@
     <file>colorTest.js</file>
     <file>downloadsTest.js</file>
     <file>epafTest.js</file>
+    <file>narrowSearchTest.js</file>
     <file>narrowWindowTest.js</file>
     <file>osmNamesTest.js</file>
     <file>placeIconsTest.js</file>
