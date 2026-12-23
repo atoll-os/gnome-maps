@@ -34,9 +34,31 @@ tiles of a public place (the harbour of Bergen) and an invented route. Not yet t
 | On the map only location, zoom in, zoom out (north when it is rotated), 44 px | - | - |
 | Messages appear above the bar | CSS | - |
 
+| Results in the route planner below its entries, in the same sheet | `RouteResults` | Escape |
+
 Zoom stays on the map: pinching needs the second hand.
 
 A wide window keeps the sidebar as it is.
+
+## Navigation
+
+Upstream's merge request !651 gives the engine. It asks Valhalla for routes; here GraphHopper stays, whose answer has
+what is needed: the node of each turn, its kind, the text and the street.
+
+| Change | Why |
+| --- | --- |
+| Above the map an arrow of 64 px, the distance and the street; below it arrival, what is left, "End" | read in passing, end with a thumb |
+| "Start Navigation" in the bar of the route | in reach of the thumb |
+| The map follows until it is touched; "Center" or the location button bring it back | look around without a fight |
+| The zoom buttons keep following | |
+| A new route after three positions that are off the old one by 50 m (car), 35 m (bike) or 30 m (on foot) plus their accuracy | no request because of one bad position |
+| One request at a time; after a failure 10 s, then twice as long each time, up to 5 min | the service is shared by all users of Maps |
+| Without a network no request, a line that says so, and the old route stays | |
+| A new route leaves out the stops that were passed | |
+| The screen stays on from the start to the end or the arrival, not longer | |
+| Speech is optional: meson option `speech`, espeak-ng at run time, a setting and a button | nothing depends on it |
+
+Atoll has speech recognition, but no service that speaks. As soon as there is one, only `src/speech.js` changes.
 
 ## A fix for every width
 
@@ -45,6 +67,8 @@ at another point used the first one. The ID is now the location.
 
 ## Limits
 
-- The entries of the route planner still show their results in a popover.
+- North stays at the top during the navigation.
+- GraphHopper's answer has no lanes, no speed limits and no traffic, and no short texts to speak.
+- espeak-ng is easy to understand but sounds like a machine.
 - The sheet has two heights, bar and open. A third one that follows the finger needs a sheet with detents.
 - The height of the sheet is measured by the app, as `AdwBottomSheet` only tells the one during the animation.
