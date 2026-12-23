@@ -369,6 +369,10 @@ msgstr "Informationen zu dem gewählten Ort zeigen"
 msgid "Print Route"
 msgstr "Route drucken"
 
+#: data/ui/main-window.blp:47 src/sheetBar.js:58
+msgid "Close"
+msgstr "Schließen"
+
 #. Translators: This is a tooltip
 #: data/ui/main-window.blp:163
 msgid "Close Sidebar"
