@@ -1070,6 +1070,10 @@ export class PlaceView extends Gtk.Box {
     }
 
     _onLogoImageComplete(logoImage) {
+        // the image could not be fetched
+        if (!logoImage)
+            return;
+
         const aspectRatio =
             logoImage.get_intrinsic_height() / logoImage.get_intrinsic_width();
 
