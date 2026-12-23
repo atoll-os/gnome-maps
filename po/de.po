@@ -2747,6 +2747,63 @@ msgstr "%s km"
 msgid "%s m"
 msgstr "%s m"
 
+msgid "Arrival"
+msgstr "Ankunft"
+
+msgid "End"
+msgstr "Beenden"
+
+msgid "Center"
+msgstr "Zentrieren"
+
+msgid "Speak Instructions"
+msgstr "Anweisungen vorlesen"
+
+msgid "Navigation"
+msgstr "Navigation"
+
+#, javascript-format
+msgid "In %s feet: %s"
+msgstr "In %s Fuß: %s"
+
+#, javascript-format
+msgid "In %s meters: %s"
+msgstr "In %s Metern: %s"
+
+msgid "Navigation is active"
+msgstr "Navigation läuft"
+
+msgid "Navigation is not available for transit routes"
+msgstr "Für Routen mit öffentlichen Verkehrsmitteln gibt es keine Navigation"
+
+msgid "No route to navigate, plan a route first"
+msgstr "Keine Route vorhanden, bitte zuerst eine planen"
+
+msgid "Off the route, no network for a new one"
+msgstr "Neben der Route, kein Netz für eine neue"
+
+msgid "Off the route, no new one for now"
+msgstr "Neben der Route, zurzeit keine neue"
+
+msgid "Recalculating route…"
+msgstr "Route wird neu berechnet …"
+
+msgid "Start Navigation"
+msgstr "Navigation starten"
+
+msgid "Stop Navigation"
+msgstr "Navigation beenden"
+
+#, javascript-format
+msgid "Waiting for a precise position (±%s)"
+msgstr "Warten auf eine genaue Position (±%s)"
+
+msgid "Waiting for position…"
+msgstr "Warten auf die Position …"
+
+msgid "You have arrived at your destination"
+msgstr "Sie haben Ihr Ziel erreicht"
+
 #~ msgid "No Favorites"
 #~ msgstr "Keine Favoriten"
 
