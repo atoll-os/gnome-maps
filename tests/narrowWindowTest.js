@@ -1,0 +1,205 @@
+/* -*- Mode: JS2; indent-tabs-mode: nil; js2-basic-offset: 4 -*- */
+/* vim: set et ts=4 sw=4: */
+/*
+ * Copyright (c) 2026 Pascal Garber
+ *
+ * GNOME Maps is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by the
+ * Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * GNOME Maps is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+ * for more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with GNOME Maps; if not, see <http://www.gnu.org/licenses/>.
+ */
+
+// The main window on a phone: places and routes in the bottom sheet
+
+import Gdk from 'gi://Gdk?version=4.0';
+import Graphene from 'gi://Graphene';
+import Gtk from 'gi://Gtk?version=4.0';
+
+const JsUnit = imports.jsUnit;
+
+globalThis.windowSize = [360, 780];
+
+const {LATITUDE, LONGITUDE, application, assertFits, assertVisible, getY, mapView,
+       newPlace, run, settled, sheet, showRoute, until, window} =
+    await import('./windowUtils.js');
+
+function findEntry(widget) {
+    for (const child of widget) {
+        const found = child instanceof Gtk.Entry ? child : findEntry(child);
+
+        if (found)
+            return found;
+    }
+
+    return null;
+}
+
+const tests = {
+    async fitsNarrowWindow() {
+        assertFits('normal text');
+    },
+
+    async fitsNarrowWindowWithLargeText() {
+        const settings = window.get_settings();
+        const dpi = settings.gtk_xft_dpi;
+
+        settings.gtk_xft_dpi = 1.5 * 96 * 1024;
+        try {
+            await settled();
+            assertFits('large text');
+            mapView.showPlace(newPlace());
+            await settled();
+            assertFits('large text, place');
+            showRoute();
+            await settled();
+            assertFits('large text, route');
+        } finally {
+            settings.gtk_xft_dpi = dpi;
+        }
+    },
+
+    async placeStartsSmall() {
+        mapView.showPlace(newPlace(.002));
+        await until('bar', () => sheet.reveal_bottom_bar);
+        await settled();
+
+        JsUnit.assertFalse('sheet closed', sheet.open);
+        JsUnit.assertEquals('Hafencafé', window._sheetBar._title.label);
+        JsUnit.assertTrue(mapView.coveredHeight > 0);
+        // in the middle of what is visible
+        JsUnit.assertTrue(Math.abs(getY(LATITUDE + .002) -
+                                   mapView.visibleHeight / 2) < 2);
+    },
+
+    async mapStaysUsable() {
+        const place = newPlace();
+
+        // more than fits into the sheet
+        Object.defineProperty(place, 'description',
+                              { value: 'Kaffee am Kai. '.repeat(100) });
+        mapView.showPlace(place);
+        sheet.open = true;
+        await settled();
+
+        JsUnit.assertFalse('not modal', sheet.modal);
+        // the map is what is under a finger above the sheet
+        const [, point] = mapView.compute_point(window,
+            new Graphene.Point({ x: 60, y: 60 }));
+        const picked = window.pick(point.x, point.y, Gtk.PickFlags.DEFAULT);
+
+        JsUnit.assertTrue(picked === mapView || picked.is_ancestor(mapView));
+        const share = sheet.sheet_height / sheet.get_height();
+
+        JsUnit.assertTrue(`${share} of the window`, share > .45 && share < .55);
+    },
+
+    async sheetKeepsPlaceVisible() {
+        // where the sheet will be
+        mapView.map.viewport.set_location(LATITUDE + .003, LONGITUDE);
+        mapView.showPlace(newPlace(), true);
+        await settled();
+        sheet.open = true;
+        await settled();
+        assertVisible('place', LATITUDE);
+    },
+
+    async rotatedMap() {
+        mapView.map.viewport.rotation = 1;
+        mapView.showPlace(newPlace(.002));
+        await settled();
+        const [x, y] = mapView.map.viewport.location_to_widget_coords(
+            mapView.map, LATITUDE + .002, LONGITUDE);
+
+        JsUnit.assertTrue(`${x}, ${y}`,
+                          Math.abs(x - mapView.get_width() / 2) < 2 &&
+                          Math.abs(y - mapView.visibleHeight / 2) < 2);
+    },
+
+    async closingKeepsPlaceUntilDismissed() {
+        const place = newPlace();
+
+        mapView.showPlace(place);
+        sheet.open = true;
+        await settled();
+        sheet.open = false;
+        await settled();
+        JsUnit.assertEquals(place, application.selected_place);
+        JsUnit.assertTrue(sheet.reveal_bottom_bar);
+
+        window._sheetBar._closeButton.emit('clicked');
+        await settled();
+        JsUnit.assertNull(application.selected_place);
+        JsUnit.assertFalse(sheet.reveal_bottom_bar);
+        JsUnit.assertEquals(0, mapView.coveredHeight);
+    },
+
+    async routeInBarAndInView() {
+        mapView.showPlace(newPlace());
+        await settled();
+        showRoute();
+        await settled();
+        JsUnit.assertTrue('planner', sheet.open);
+        assertVisible('start', LATITUDE, LONGITUDE);
+        assertVisible('end', LATITUDE + .008, LONGITUDE + .004);
+        // in the middle, also when the sheet grew on the way there
+        JsUnit.assertTrue(Math.abs(getY(LATITUDE + .004) -
+                                   mapView.visibleHeight / 2) < 3);
+
+        sheet.open = false;
+        await settled();
+        JsUnit.assertTrue(sheet.reveal_bottom_bar);
+        JsUnit.assertTrue(window._sheetBar._title.label.includes('19'));
+
+        window._sheetBar._closeButton.emit('clicked');
+        await settled();
+        JsUnit.assertFalse(mapView.routeShowing);
+        JsUnit.assertFalse(sheet.reveal_bottom_bar);
+    },
+
+    async escapeInRoutePlanner() {
+        window._openRoutePlanner();
+        await settled();
+        JsUnit.assertTrue('planner', sheet.open);
+
+        const entry = findEntry(window._auxillaryView);
+        const controllers = entry.observe_controllers();
+
+        for (let i = 0; i < controllers.get_n_items(); i++) {
+            const controller = controllers.get_item(i);
+
+            if (controller instanceof Gtk.EventControllerKey)
+                controller.emit('key-pressed', Gdk.KEY_Escape, 0, 0);
+        }
+        await settled();
+        JsUnit.assertFalse('planner closed', sheet.open);
+    },
+
+    async favoriteInBarAndSheet() {
+        const place = newPlace();
+
+        place.store = true;
+        mapView.showPlace(place);
+        await settled();
+
+        const [inBar, inSheet] =
+            [window._sheetBar._buttons.child,
+             window._auxillaryView.placeView._placeButtons.get_first_child()];
+
+        inBar._favoriteButton.emit('clicked');
+        sheet.open = true;
+        await settled();
+        JsUnit.assertEquals('starred-symbolic',
+                            inSheet._favoriteButton.icon_name);
+        inSheet._favoriteButton.emit('clicked');
+    }
+};
+
+await run(tests);

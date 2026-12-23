@@ -38,6 +38,7 @@ export class PlaceButtons extends Gtk.Box {
         this._mapView = mapView;
 
         this._initSignals();
+        this._initAdaptive();
 
         if (place) {
             this.place = place;
@@ -101,6 +102,32 @@ export class PlaceButtons extends Gtk.Box {
         this._editButton.connect('clicked', this._onEditClicked.bind(this));
 
         this.initSendToButton(this._sendToButton);
+    }
+
+    // large buttons, the route button as wide as possible, on a narrow window
+    _initAdaptive() {
+        const application = Application.application;
+
+        application.bind_property('adaptive-mode', this._routeButton, 'hexpand',
+                                  GObject.BindingFlags.SYNC_CREATE);
+
+        const update = () => {
+            for (const button of this) {
+                if (application.adaptive_mode)
+                    button.add_css_class('touch-target');
+                else
+                    button.remove_css_class('touch-target');
+            }
+        };
+
+        this.connect('map', () => {
+            update();
+            // another instance can have changed it
+            this._updateFavoriteButton(this._favoriteButton.visible);
+            this._adaptiveId =
+                application.connect('notify::adaptive-mode', update);
+        });
+        this.connect('unmap', () => application.disconnect(this._adaptiveId));
     }
 
     _onRouteButtonClicked() {

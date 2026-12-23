@@ -1,0 +1,63 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $Gjs_SheetBar: Box {
+  orientation: vertical;
+  spacing: 12;
+  margin-start: 12;
+  margin-end: 12;
+  margin-top: 6;
+  margin-bottom: 12;
+
+  Box {
+    halign: center;
+    accessible-role: presentation;
+
+    styles [
+      "sheet-bar-handle",
+    ]
+  }
+
+  Box {
+    spacing: 6;
+
+    Box {
+      orientation: vertical;
+      hexpand: true;
+      valign: center;
+      spacing: 3;
+
+      Label title {
+        xalign: 0;
+        ellipsize: end;
+
+        styles [
+          "title-3",
+        ]
+      }
+
+      Label subtitle {
+        xalign: 0;
+        ellipsize: end;
+
+        styles [
+          "dimmed",
+        ]
+      }
+    }
+
+    Button closeButton {
+      valign: center;
+      icon-name: "window-close-symbolic";
+
+      styles [
+        "circular",
+        "touch-target",
+      ]
+    }
+  }
+
+  Adw.Bin buttons {
+    visible: false;
+  }
+}

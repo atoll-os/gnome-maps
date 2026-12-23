@@ -40,6 +40,7 @@ import {MapView} from './mapView.js';
 import {PrintOperation} from './printOperation.js';
 import {SearchBar} from './searchBar.js';
 import {ShapeLayer} from './shapeLayer.js';
+import './sheetBar.js';
 import * as Utils from './utils.js';
 import {ZoomAndRotateControls} from './zoomAndRotateControls.js';
 import {PreferencesDownloads} from './preferencesDownloads.js';
@@ -49,6 +50,18 @@ const _ = gettext.gettext;
 
 const _CONFIGURE_ID_TIMEOUT = 100; // msecs
 const _PLACE_ENTRY_MARGIN = 36;
+
+// space around the buttons on the map
+const _CONTROLS_MARGIN = 18;
+
+/* the open bottom sheet takes this part of the window, so that the map above
+ * it stays usable, but at least the minimum height
+ */
+const _SHEET_FRACTION = 0.5;
+const _SHEET_MIN_HEIGHT = 320;
+
+// what Adw.BottomSheet leaves free at the top of a small window
+const _SHEET_TOP_PADDING = 30;
 
 export class MainWindow extends Adw.ApplicationWindow {
 
@@ -85,8 +98,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._revealLicense();
         this._mapOverlay.child = this._mapView;
 
-        this._mapOverlay.add_overlay(
-            new ZoomAndRotateControls({ mapView: this._mapView }));
+        this._controls = new ZoomAndRotateControls({ mapView: this._mapView });
+        this._mapOverlay.add_overlay(this._controls);
 
         this._mapView.gotoUserLocation(false);
 
@@ -98,6 +111,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._initActions();
         this._initHeaderbar();
         this._initSignals();
+        this._initSheet();
         this._restoreWindowGeometry();
         this._initDND();
 
@@ -333,40 +347,43 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         this._updateZoomButtonsSensitivity();
 
-        /* close the bottom sheet when the sidebar is closed, and vice versa
-         * to avoid it being open if switching adaptive mode.
-         * also reset the auxillary view to show the routing view
+        /* reset the auxillary view to show the routing view
          * so that routing is shown next time if a gesture is used to bring
          * it back
          */
         this.splitView.connect('notify::show-sidebar', () => {
+            if (this.application.adaptive_mode)
+                return;
+
             if (this.splitView.show_sidebar) {
                 // focus routing start entry if the aux showing route planner
                 if (this._auxillaryView.stack.visible_chile_name === 'routeView')
                     this._auxillaryView.focusStartEntry();
             } else {
-                this._bottomSheet.open = false;
-                this._auxillaryView.showRouting();
-                this._mapView.map.grab_focus();
-                Application.application.selected_place = null;
+                this._onAuxillaryClosed();
             }
         });
         this._bottomSheet.connect('notify::open', () => {
+            this._updateCoveredHeight();
+
+            if (!this.application.adaptive_mode)
+                return;
+
             if (this._bottomSheet.open) {
                 // focus routing start entry if the aux showing route planner
                 if (this._auxillaryView.stack.visible_chile_name === 'routeView')
                     this._auxillaryView.focusStartEntry();
             } else {
-                this.splitView.show_sidebar = false;
-                this._auxillaryView.showRouting();
-                this._mapView.map.grab_focus();
-                Application.application.selected_place = null;
+                // the bar at the bottom keeps the place or the route
+                if (this._bottomSheet.reveal_bottom_bar)
+                    this._mapView.map.grab_focus();
+                else
+                    this._onAuxillaryClosed();
             }
         });
 
         this._closeSidebarButton.connect('clicked',
-                                         () => this.splitView.show_sidebar = false);
-
+                                         () => this.closeAuxillary());
 
         this._splitViewKeyPressed = new Gtk.EventControllerKey();
         this.splitView.sidebar.add_controller(this._splitViewKeyPressed);
@@ -380,6 +397,139 @@ export class MainWindow extends Adw.ApplicationWindow {
 
             return false;
         });
+    }
+
+    _initSheet() {
+        this._sheetBar.connect('dismissed', () => this._onSheetBarDismissed());
+        this._auxillaryView.stack.connect('notify::visible-child-name',
+                                          () => this._updateSheetBar());
+        this._mapView.connect('notify::routeShowing',
+                              () => this._updateSheetBar());
+
+        this._bottomSheet.connect('notify::sheet-height',
+                                  () => this._updateCoveredHeight());
+        this.connect('realize', () => {
+            const surface = this.get_surface();
+            const update = () => {
+                this._sheetClamp.maximum_size =
+                    Math.max(surface.height * _SHEET_FRACTION,
+                             _SHEET_MIN_HEIGHT);
+            };
+
+            surface.connect('notify::height', update);
+            update();
+        });
+
+        const keyController = new Gtk.EventControllerKey();
+
+        keyController.connect('key-pressed', (controller, keyval) => {
+            if (keyval !== Gdk.KEY_Escape)
+                return false;
+
+            this._onSheetBarDismissed();
+
+            return true;
+        });
+        // the button around the bar has the focus
+        this._sheetBar.parent.add_controller(keyController);
+    }
+
+    // show what the sheet is about in the bar that is left when it is closed
+    _updateSheetBar() {
+        const {route, plan} = Application.routingDelegator;
+        const showing = this._auxillaryView.stack.visible_child_name;
+        let reveal = true;
+
+        if (showing === 'placeView') {
+            this._sheetBar.showPlace(this._auxillaryView.placeView,
+                                     this._mapView);
+        } else if (this._mapView.routeShowing) {
+            const itinerary = plan.selectedItinerary;
+
+            if (itinerary)
+                this._sheetBar.showRoute(itinerary.prettyPrintDuration(),
+                                         itinerary.prettyPrintTimeInterval());
+            else
+                this._sheetBar.showRoute(Utils.prettyTime(route.time),
+                                         Utils.prettyDistance(route.distance));
+        } else {
+            reveal = false;
+        }
+
+        this._bottomSheet.reveal_bottom_bar = reveal;
+
+        /* on a small window the name of the place is next to the close button
+         * to save space. The back button is not needed there: closing the
+         * place goes back to the route
+         */
+        const compact = this.application.adaptive_mode &&
+                        showing === 'placeView';
+
+        this._sidebarToolbarView.extend_content_to_top_edge = compact;
+        this._backButton.visible = !compact && this._hasBackTarget();
+
+        // the bar lies over the action bar
+        this._actionBar.can_focus = !reveal;
+        this._actionBar.can_target = !reveal;
+        this._actionBar.update_state([Gtk.AccessibleState.HIDDEN], [reveal]);
+
+        this._updateCoveredHeight();
+    }
+
+    _onSheetBarDismissed() {
+        if (this._auxillaryView.stack.visible_child_name === 'placeView')
+            this._onAuxillaryClosed();
+        else
+            Application.routeQuery.reset();
+    }
+
+    // tell the map how much of it is covered, and keep its buttons above that
+    _updateCoveredHeight() {
+        const sheet = this._bottomSheet;
+        const [width, height] = [sheet.get_width(), sheet.get_height()];
+
+        if (!this.application?.adaptive_mode || height === 0) {
+            this._mapView.coveredHeight = 0;
+            this._setControlsOffset(0);
+            return;
+        }
+
+        const [ok, bounds] = this._mapView.compute_bounds(sheet);
+
+        if (!ok)
+            return;
+
+        // the action bar is below the map
+        const below = height - bounds.origin.y - bounds.size.height;
+        // the height the sheet will have, not the one during the animation
+        let sheetHeight = 0;
+
+        if (sheet.open) {
+            const [, natural] =
+                this._sheetClamp.measure(Gtk.Orientation.VERTICAL, width);
+
+            sheetHeight = Math.min(natural, height - _SHEET_TOP_PADDING);
+        } else if (sheet.reveal_bottom_bar) {
+            [, sheetHeight] =
+                this._sheetBar.parent.measure(Gtk.Orientation.VERTICAL, width);
+        }
+
+        // the buttons on the map are above the sheet, not over the place
+        if (sheetHeight > below) {
+            const [, controlsHeight] =
+                this._controls.measure(Gtk.Orientation.VERTICAL, -1);
+
+            this._mapView.coveredHeight = sheetHeight - below + controlsHeight -
+                                          this._controls.margin_bottom;
+        } else {
+            this._mapView.coveredHeight = 0;
+        }
+        this._setControlsOffset(Math.max(0, sheet.sheet_height - below));
+    }
+
+    _setControlsOffset(offset) {
+        this._controls.margin_bottom = _CONTROLS_MARGIN + offset;
+        this._mapView.scaleOffset = offset;
     }
 
     _onIsActiveChanged() {
@@ -451,6 +601,13 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     _onBreakpointApplied() {
         this.application.adaptive_mode = true;
+        // a place starts small, so that the map is what is seen first
+        this._bottomSheet.open =
+            this.splitView.show_sidebar &&
+            this._auxillaryView.stack.visible_child_name !== 'placeView';
+        this._updateSheetBar();
+        this._closeSidebarButton.add_css_class('circular');
+        this._closeSidebarButton.add_css_class('touch-target');
         this._headerBarLeft.hide();
         this._headerBarRight.hide();
         this._searchBar.set_margin_start(0);
@@ -459,6 +616,11 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     _onBreakpointUnapplied() {
         this.application.adaptive_mode = false;
+        this.splitView.show_sidebar = this._bottomSheet.open ||
+                                      this._bottomSheet.reveal_bottom_bar;
+        this._updateSheetBar();
+        this._closeSidebarButton.remove_css_class('circular');
+        this._closeSidebarButton.remove_css_class('touch-target');
         this._headerBarLeft.show();
         this._headerBarRight.show();
         this._searchBar.set_margin_start(_PLACE_ENTRY_MARGIN);
@@ -628,7 +790,6 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _openRoutePlanner() {
-        this._backButton.visible = false;
         /* clear the place marker when showing the route planner from
          * the headerbar button (as opposed to when accessing it from
          * an already showing place
@@ -641,11 +802,44 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     _showRouting(transitionType) {
         this._backButton.tooltip_text = _("View Place Information");
-        // enable back button if place is currently shown
-        this._backButton.visible = !!Application.application.selected_place;
         this._auxillaryView.showRouting(transitionType);
-        this.splitView.show_sidebar = true;
-        this._bottomSheet.open = true;
+        this._openAuxillary(true);
+    }
+
+    /* open the sidebar. On a narrow window that is the bottom sheet, which
+     * starts small unless expand is set
+     */
+    _openAuxillary(expand) {
+        this._updateSheetBar();
+        if (!this.application.adaptive_mode)
+            this.splitView.show_sidebar = true;
+        else if (expand)
+            this._bottomSheet.open = true;
+    }
+
+    closeAuxillary() {
+        if (!this.application.adaptive_mode) {
+            this.splitView.show_sidebar = false;
+        } else {
+            if (this._auxillaryView.stack.visible_child_name === 'placeView')
+                this._onAuxillaryClosed();
+            this._bottomSheet.open = false;
+        }
+    }
+
+    // forget the place, the routing view is shown next time
+    _onAuxillaryClosed() {
+        this._auxillaryView.showRouting(Gtk.StackTransitionType.NONE);
+        this._mapView.map.grab_focus();
+        Application.application.selected_place = null;
+        this._updateSheetBar();
+    }
+
+    // whether there is a place to go back to from the route, or the other way
+    _hasBackTarget() {
+        return this._auxillaryView.stack.visible_child_name === 'placeView' ?
+               this._mapView.routeShowing :
+               !!Application.application.selected_place;
     }
 
     _onBackButtonClicked() {
@@ -660,10 +854,8 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     showPlace(place, transitionType) {
         this._backButton.tooltip_text = _("Show Route Planner");
-        this._backButton.visible = this._mapView.routeShowing;
         this._auxillaryView.showPlace(place, transitionType);
-        this.splitView.show_sidebar = true;
-        this._bottomSheet.open = true;
+        this._openAuxillary(false);
     }
 
     _onAboutActivate() {
@@ -778,6 +970,9 @@ GObject.registerClass({
                         'mapOverlay',
                         'auxillaryViewContainer',
                         'bottomSheet',
+                        'sheetBar',
+                        'sheetClamp',
+                        'sidebarToolbarView',
                         'closeSidebarButton',
                         'breakpoint',
                         'licenseRevealer',

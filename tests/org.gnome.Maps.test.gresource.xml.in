@@ -6,6 +6,7 @@
     <file>colorTest.js</file>
     <file>downloadsTest.js</file>
     <file>epafTest.js</file>
+    <file>narrowWindowTest.js</file>
     <file>osmNamesTest.js</file>
     <file>placeIconsTest.js</file>
     <file>placeStoreTest.js</file>
@@ -14,6 +15,8 @@
     <file>translationsTest.js</file>
     <file>urisTest.js</file>
     <file>utilsTest.js</file>
+    <file>wideWindowTest.js</file>
     <file>wikipediaTest.js</file>
+    <file>windowUtils.js</file>
   </gresource>
 </gresources>

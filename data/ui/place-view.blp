@@ -14,7 +14,7 @@ template $Gjs_PlaceView: Box {
         margin-bottom: 12;
         spacing: 12;
 
-        Box {
+        Box heading {
           orientation: vertical;
 
           Box {
@@ -232,6 +232,7 @@ template $Gjs_PlaceView: Box {
       Revealer attributionRevealer {
         reveal-child: false;
         LinkButton attributionButton {
+          can-shrink: true;
           uri: "https://transitous.org";
         }
       }

@@ -116,7 +116,7 @@ export class RouteEntry extends Gtk.Grid {
          * of the entry handle the event.
          */
         if (!entry.popover.visible && keyval === Gdk.KEY_Escape) {
-            Application.application.mainWindow.splitView.show_sidebar = false;
+            Application.application.mainWindow.closeAuxillary();
 
             return true;
         }

@@ -114,6 +114,7 @@
     <file>settings.js</file>
     <file>sendToDialog.js</file>
     <file>shapeLayer.js</file>
+    <file>sheetBar.js</file>
     <file>shortPrintLayout.js</file>
     <file>storedRoute.js</file>
     <file>thumbnails.js</file>
