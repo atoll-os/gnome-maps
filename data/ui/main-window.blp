@@ -129,10 +129,22 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
           vexpand: true;
 
           Grid grid {
+            $Gjs_NavigationBanner navigationBanner {
+              layout {
+                column: 0;
+                row: 0;
+              }
+            }
+
             // the results of a search on a narrow window
             Adw.BottomSheet resultsSheet {
               modal: false;
               can-open: false;
+
+              layout {
+                column: 0;
+                row: 1;
+              }
 
               styles [
                 "search-results",
@@ -145,6 +157,27 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
                   halign: end;
                   valign: start;
                 }
+
+                // above the other buttons on the map
+                [overlay]
+                Revealer centerRevealer {
+                  transition-type: crossfade;
+                  halign: end;
+                  valign: end;
+
+                  Button centerButton {
+                    // Translators: moves the map back to the own position
+                    label: _("Center");
+                    margin-end: 18;
+                    margin-bottom: 74;
+
+                    styles [
+                      "pill",
+                      "touch-target",
+                      "suggested-action",
+                    ]
+                  }
+                }
               };
             }
 
@@ -154,7 +187,7 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
 
               layout {
                 column: 0;
-                row: 1;
+                row: 2;
                 column-span: 2;
               }
 
@@ -178,6 +211,13 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
               }
 
               ActionBar actionBar {}
+            }
+
+            $Gjs_NavigationBar navigationBar {
+              layout {
+                column: 0;
+                row: 3;
+              }
             }
           }
         };

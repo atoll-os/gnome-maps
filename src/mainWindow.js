@@ -37,7 +37,9 @@ import * as Geoclue from './geoclue.js';
 import * as GeocodeFactory from './geocode.js';
 import {HeaderBarLeft, HeaderBarRight} from './headerBar.js';
 import {MapView} from './mapView.js';
-import {NavigationBar} from './navigationBar.js';
+import './navigationBanner.js';
+import './navigationBar.js';
+import {NavigationMode} from './navigationMode.js';
 import {PrintOperation} from './printOperation.js';
 import {SearchBar} from './searchBar.js';
 import {ShapeLayer} from './shapeLayer.js';
@@ -114,6 +116,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._initHeaderbar();
         this._initSignals();
         this._initSheet();
+        this._initNavigation();
         this._restoreWindowGeometry();
         this._initDND();
 
@@ -208,53 +211,44 @@ export class MainWindow extends Adw.ApplicationWindow {
             });
             return;
         }
-        Utils.debug('Go on');
-
-        if (!this._navigatorSignalsConnected) {
-            navigator.connect('progress',
-                              this._onNavigationProgress.bind(this));
-            navigator.connect('finished', () => {
-                this.showToast(_("You have arrived at your destination"));
-            });
-            navigator.connect('stopped',
-                              () => {
-                                if (this._navigationBar)
-                                    this._navigationBar.visible = false;
-
-                                if (this._navigationInhibitCookie) {
-                                    this.application.uninhibit(this._navigationInhibitCookie);
-                                    this._navigationInhibitCookie = 0;
-                                }
-                              });
-            this._navigatorSignalsConnected = true;
-        }
-
-        if (navigator.start()) {
-            if (!this._navigationBar) {
-                this._navigationBar =
-                    new NavigationBar({ navigator: Application.navigator });
-                this._mapOverlay.add_overlay(this._navigationBar);
-            }
-
-            this._bottomSheet.open = false;
-            this._navigationBar.visible = true;
-
-            /* Keep system awake as long as navigation is active */
-            this._navigationInhibitCookie =
-                this.application.inhibit(this,
-                                         Gtk.ApplicationInhibitFlags.IDLE |
-                                         Gtk.ApplicationInhibitFlags.SUSPEND,
-                                         _("Navigation is active"));
-        }
+        navigator.start();
     }
 
-    _onNavigationProgress(navigator, nextIndex, distanceToNext,
-                          remainingDistance, remainingTime,
-                          snappedLatitude, snappedLongitude) {
-        this._mapView.map.go_to_full_with_duration(snappedLatitude,
-                                                   snappedLongitude,
-                                                   navigator.params.followZoom,
-                                                   200);
+    _initNavigation() {
+        const navigator = Application.navigator;
+
+        this._navigationBanner.connectNavigator(navigator);
+        this._navigationBar.connectNavigator(navigator);
+        this._navigationMode = new NavigationMode({ navigator,
+                                                    mapView: this._mapView,
+                                                    window:  this });
+
+        const update = () => this._updateNavigation();
+
+        navigator.connect('started', () => {
+            this._endSearch();
+            this._bottomSheet.open = false;
+            update();
+        });
+        navigator.connect('stopped', update);
+        navigator.connect('finished', () =>
+            this.showToast(_("You have arrived at your destination")));
+        this._navigationMode.connect('notify::following', update);
+        this._centerButton.connect('clicked',
+                                   () => this._navigationMode.center());
+    }
+
+    // the navigation replaces what is below the map on a narrow window
+    _updateNavigation() {
+        const {active} = Application.navigator;
+
+        this._navigationBanner.visible = active;
+        this._navigationBar.visible = active;
+        this._searchRow.visible = !active;
+        this._actionBar.visible = !active;
+        this._centerRevealer.reveal_child = active &&
+                                            !this._navigationMode.following;
+        this._updateSheetBar();
     }
 
     addToast(toast) {
@@ -396,11 +390,11 @@ export class MainWindow extends Adw.ApplicationWindow {
             },
             'zoom-in': {
                 accels: ['<Primary>plus', 'KP_Add', '<Primary>KP_Add', '<Primary>equal'],
-                onActivate: () => this._mapView.zoomIn()
+                onActivate: () => this._navigationMode.zoomTo(this._mapView.zoomIn())
             },
             'zoom-out': {
                 accels: ['<Primary>minus', 'KP_Subtract', '<Primary>KP_Subtract'],
-                onActivate:  () => this._mapView.zoomOut()
+                onActivate:  () => this._navigationMode.zoomTo(this._mapView.zoomOut())
             },
             'rotate-clockwise': {
                 accels: ['<Alt>Right'],
@@ -587,13 +581,13 @@ export class MainWindow extends Adw.ApplicationWindow {
                                          itinerary.prettyPrintTimeInterval());
             else
                 this._sheetBar.showRoute(Utils.prettyTime(route.time),
-                                         Utils.prettyDistance(route.distance));
+                                         Utils.prettyDistance(route.distance), true);
         } else {
             reveal = false;
         }
 
         // the search is below the bar
-        if (this._searching)
+        if (this._searching || Application.navigator.active)
             reveal = false;
 
         // cover all of them, also with the lower bar of a route
@@ -905,6 +899,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     _onGotoUserLocationActivate() {
         let message;
 
+        if (Application.navigator.active) {
+            this._navigationMode.center();
+            return;
+        }
+
         if (Application.geoclue.state === Geoclue.State.ON) {
             this._mapView.gotoUserLocation(true);
             return;
@@ -1185,6 +1184,10 @@ GObject.registerClass({
                         'bottomBars',
                         'searchRow',
                         'sheetClamp',
+                        'navigationBanner',
+                        'navigationBar',
+                        'centerRevealer',
+                        'centerButton',
                         'sidebarToolbarView',
                         'closeSidebarButton',
                         'breakpoint',

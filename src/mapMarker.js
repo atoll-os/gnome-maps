@@ -91,6 +91,10 @@ export class MapMarker extends Shumate.Marker {
     }
 
     _onMarkerSelected(nPress) {
+        // a touch only stops following the position
+        if (Application.navigator.active)
+            return;
+
         this._buttonPressGesture.set_state(Gtk.EventSequenceState.CLAIMED);
         if (nPress > 1) {
             const zoom = this._viewport.zoom_level;

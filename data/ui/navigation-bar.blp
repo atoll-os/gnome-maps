@@ -1,81 +1,77 @@
 using Gtk 4.0;
+using Adw 1;
 
 template $Gjs_NavigationBar: Box {
-  name: "navigation-bar";
-  orientation: vertical;
-  halign: fill;
-  valign: end;
-  hexpand: true;
-  width-request: 360;
-  margin-start: 12;
-  margin-end: 12;
-  margin-bottom: 12;
+  visible: false;
 
   styles [
-    "card",
+    "navigation-bar",
   ]
 
-  Box {
-    spacing: 12;
-    margin-start: 12;
-    margin-end: 12;
-    margin-top: 12;
-    margin-bottom: 6;
-
-    Image directionImage {
-      accessibility {
-        label: _("Direction Image");
-      }
-      icon-size: large;
-      valign: center;
-    }
+  Adw.Clamp {
+    hexpand: true;
+    maximum-size: 600;
 
     Box {
-      orientation: vertical;
-      valign: center;
-      hexpand: true;
+      spacing: 12;
 
-      Label distanceLabel {
-        halign: start;
-        xalign: 0;
+      Box {
+        orientation: vertical;
+        valign: center;
+        hexpand: true;
+
+        Box {
+          spacing: 6;
+
+          Label {
+            // Translators: followed by the time of arrival, e.g. "18:42"
+            label: _("Arrival");
+            valign: baseline_fill;
+            ellipsize: end;
+
+            styles [
+              "dimmed",
+            ]
+          }
+
+          Label arrival {
+            valign: baseline_fill;
+
+            styles [
+              "title-2",
+              "numeric",
+            ]
+          }
+        }
+
+        Box {
+          spacing: 12;
+
+          Label remainingTime {
+            styles [
+              "heading",
+            ]
+          }
+
+          Label remainingDistance {
+            ellipsize: end;
+          }
+        }
+      }
+
+      Button {
+        // Translators: ends the navigation
+        label: _("End");
+        tooltip-text: _("Stop Navigation");
+        action-name: "win.toggle-navigation";
+        valign: center;
 
         styles [
-          "title-2",
+          "pill",
+          "touch-target",
+          "destructive-action",
         ]
       }
-
-      Label instructionLabel {
-        halign: start;
-        xalign: 0;
-        wrap: true;
-        ellipsize: end;
-        lines: 2;
-        max-width-chars: 36;
-      }
     }
-
-    Button stopButton {
-      icon-name: "process-stop-symbolic";
-      tooltip-text: _("Stop Navigation");
-      valign: center;
-      action-name: "win.toggle-navigation";
-
-      styles [
-        "circular",
-        "destructive-action",
-      ]
-    }
-  }
-
-  Label statusLabel {
-    halign: center;
-    margin-start: 12;
-    margin-end: 12;
-    margin-bottom: 8;
-
-    styles [
-      "dim-label",
-      "caption",
-    ]
   }
 }

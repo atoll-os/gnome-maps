@@ -258,3 +258,21 @@ button.card.circular {
   min-height: 44px;
   padding: 0;
 }
+
+/* what is read in passing while following a route */
+.navigation-banner {
+  padding: 12px;
+  background-color: @headerbar_bg_color;
+  box-shadow: inset 0 -1px @headerbar_shade_color;
+}
+
+.navigation-banner .distance {
+  font-size: 220%;
+  font-weight: 800;
+}
+
+.navigation-bar {
+  padding: 9px 12px;
+  background-color: @headerbar_bg_color;
+  box-shadow: inset 0 1px @headerbar_shade_color;
+}

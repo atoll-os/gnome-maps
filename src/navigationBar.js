@@ -19,80 +19,43 @@
  * Author: Jan-Michael Brummer <jan.brummer@tabos.org>
  */
 
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
-import gettext from 'gettext';
 
+import {Application} from './application.js';
+import * as Time from './time.js';
 import * as Utils from './utils.js';
 
-const _ = gettext.gettext;
-const C_ = gettext.dgettext;
-
+/**
+ * How far it still is while following a route, and the button to end it.
+ */
 export class NavigationBar extends Gtk.Box {
 
-    constructor({navigator, ...params}) {
-        super(params);
+    connectNavigator(navigator) {
+        const route = Application.routingDelegator.route;
 
-        this._navigator = navigator;
-
-        this._navigator.connect('progress',
-                                this._onProgress.bind(this));
-        this._navigator.connect('rerouting',
-                                this._onRerouting.bind(this));
-        this._navigator.connect('started', this._onStarted.bind(this));
-        this._navigator.connect('fix-rejected',
-                                this._onFixRejected.bind(this));
-
-        this._onStarted();
+        navigator.connect('started',
+                          () => this._show(route.distance, route.time));
+        navigator.connect('progress', (_navigator, _index, _toNext, distance,
+                                       time) => this._show(distance, time));
     }
 
-    _onFixRejected(navigator, accuracy) {
-        this._statusLabel.label =
-            _("Waiting for a precise position (±%s)").format(
-                Utils.prettyDistance(accuracy));
-    }
+    // meters and milliseconds
+    _show(distance, time) {
+        const arrival =
+            GLib.DateTime.new_now_local().add_seconds(time / 1000);
 
-    _onStarted() {
-        const turnPoint = this._navigator.nextTurnPoint;
-
-        this._directionImage.icon_name = turnPoint?.iconName ??
-                                         'maps-direction-continue-symbolic';
-        this._distanceLabel.label = '';
-        this._instructionLabel.label = turnPoint?.instruction ?? '';
-        this._statusLabel.label = _("Waiting for position…");
-    }
-
-    _onProgress(navigator, nextIndex, distanceToNext,
-                remainingDistance, remainingTime) {
-        const turnPoint = navigator.nextTurnPoint;
-
-        if (!turnPoint)
-            return;
-
-        this._directionImage.icon_name = turnPoint.iconName ||
-                                         'maps-direction-continue-symbolic';
-        this._distanceLabel.label =
-            Utils.prettyDistance(Math.max(0, distanceToNext));
-        this._instructionLabel.label = turnPoint.instruction ?? '';
-        /* Translators: %s is the remaining distance (e.g. "2.5 km") and
-         * %s is the remaining travel time (e.g. "12 min") */
-        this._statusLabel.label =
-            C_("remaining-distance-time", "%s - %s").format(
-                Utils.prettyDistance(remainingDistance),
-                Utils.prettyTime(remainingTime));
-    }
-
-    _onRerouting() {
-        this._distanceLabel.label = '';
-        this._instructionLabel.label = _("Recalculating route…");
+        this._arrival.label = Time.formatDateTime(arrival);
+        // not each second at the end
+        this._remainingTime.label =
+            Utils.prettyTime(Math.max(Math.round(time / 60000), 1) * 60000);
+        this._remainingDistance.label =
+            Utils.prettyDistance(Math.max(distance, 0));
     }
 }
 
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/navigation-bar.ui',
-    InternalChildren: [ 'directionImage',
-                        'distanceLabel',
-                        'instructionLabel',
-                        'statusLabel',
-                        'stopButton' ]
+    InternalChildren: [ 'arrival', 'remainingTime', 'remainingDistance' ]
 }, NavigationBar);
