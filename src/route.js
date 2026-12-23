@@ -95,11 +95,14 @@ export class TurnPoint {
         STAIRS:           18,
     }
 
-    constructor({ coordinate, type, distance, instruction, turnAngle }) {
+    constructor({ coordinate, type, distance, instruction, turnAngle,
+                  street }) {
         this.coordinate = coordinate;
         this._type = type;
         this.distance = distance;
         this.instruction = instruction;
+        // the street after the turn, null if it has no name or is not known
+        this.street = street || null;
         this.iconName = this._getIconName(turnAngle);
     }
 

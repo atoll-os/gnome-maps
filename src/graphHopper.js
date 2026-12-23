@@ -127,7 +127,7 @@ export class GraphHopper {
                         this.route.reset();
                     this.route.error(_("No route found."));
                 } else {
-                    let route = this._createRoute(result.paths[0]);
+                    let route = this._createRoute(result.paths[0], points);
                     this.route.update(route);
                 }
             }
@@ -138,7 +138,7 @@ export class GraphHopper {
         this._queryGraphHopper(points, transportationType,
                                (result, exception) => {
             if (result) {
-                let route = this._createRoute(result.paths[0]);
+                let route = this._createRoute(result.paths[0], points);
                 callback(route, exception);
             } else {
                 callback(null, exception);
@@ -190,9 +190,10 @@ export class GraphHopper {
         return result;
     }
 
-    _createRoute(route) {
+    _createRoute(route, points) {
         let path       = EPAF.decode(route.points);
-        let turnPoints = this._createTurnPoints(path, route.instructions);
+        let turnPoints = this._createTurnPoints(path, route.instructions,
+                                                points);
         let bbox       = new BoundingBox();
 
         // GH does lonlat-order
@@ -206,7 +207,7 @@ export class GraphHopper {
                  bbox:       bbox };
     }
 
-    _createTurnPoints(path, instructions) {
+    _createTurnPoints(path, instructions, points) {
         let via = 0;
         let startPoint = new TurnPoint({
             coordinate:  path[0],
@@ -221,7 +222,7 @@ export class GraphHopper {
             let text = instr.text;
             if (type === TurnPoint.Type.VIA) {
                 via++;
-                let viaPlace = this._query.filledPoints[via].place;
+                let viaPlace = points[via].place;
                 text = viaPlace.name || instr.text;
             }
             return new TurnPoint({
@@ -230,7 +231,8 @@ export class GraphHopper {
                 distance:    instr.distance,
                 instruction: text,
                 time:        instr.time,
-                turnAngle:   instr.turn_angle
+                turnAngle:   instr.turn_angle,
+                street:      instr.street_name
             });
         });
         return [startPoint].concat(rest);
