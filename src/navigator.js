@@ -19,6 +19,8 @@
  * Author: Jan-Michael Brummer <jan.brummer@tabos.org>
  */
 
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import gettext from 'gettext';
 
@@ -66,6 +68,10 @@ const OFF_ROUTE_HYSTERESIS = 3;
 const MAX_MANEUVERS_PER_FIX = 1;
 const MATCH_WINDOW_BEHIND = 50;
 const MATCH_WINDOW_AHEAD = 500;
+
+// how long to wait after a failed request, in seconds. It doubles each time
+const MIN_RETRY_DELAY = 10;
+const MAX_RETRY_DELAY = 300;
 const MAX_ACCURACY = 100;
 const ALERT_TIME_GAP = 15;
 const SPEED_SMOOTHING = 0.3;
@@ -82,6 +88,17 @@ export class Navigator extends GObject.Object {
         this._active = false;
         this._locationChangedId = 0;
         this._routeUpdatedId = 0;
+        this._routeResetId = 0;
+        this._queryCancelId = 0;
+    }
+
+    // in seconds, only to compare
+    _now() {
+        return GLib.get_monotonic_time() / GLib.USEC_PER_SEC;
+    }
+
+    get _networkAvailable() {
+        return Gio.NetworkMonitor.get_default().network_available;
     }
 
     get active() {
@@ -100,13 +117,11 @@ export class Navigator extends GObject.Object {
         if (this._active)
             return false;
 
-        if (!this._route.turnPoints || this._route.turnPoints.length === 0)
+        if (!this._route.turnPoints || this._route.turnPoints.length === 0 ||
+            this._route.path.length < 2)
             return false;
 
-        this._transportation = this._query.transportation;
-        this._params = Params[this._transportation];
-
-        if (!this._params)
+        if (!Params[this._query.transportation])
             return false;
 
         this._initFromRoute();
@@ -116,10 +131,15 @@ export class Navigator extends GObject.Object {
                                         () => this._onLocationChanged());
 
         this._routeUpdatedId =
-            this._route.connect('update', () => this._initFromRoute());
+            this._route.connect('update', () => this._onRouteUpdated());
+        this._routeResetId = this._route.connect('reset', () => this.stop());
+        // also emitted when there will be another route
+        this._queryCancelId = this._query.connect('cancel', () => {
+            if (!this._query.isValid() || !Params[this._query.transportation])
+                this.stop();
+        });
 
         this._active = true;
-        this._rerouting = false;
         this.emit('started');
 
         this._announceDeparture();
@@ -142,17 +162,50 @@ export class Navigator extends GObject.Object {
             this._route.disconnect(this._routeUpdatedId);
             this._routeUpdatedId = 0;
         }
+        if (this._routeResetId) {
+            this._route.disconnect(this._routeResetId);
+            this._routeResetId = 0;
+        }
+        if (this._queryCancelId) {
+            this._query.disconnect(this._queryCancelId);
+            this._queryCancelId = 0;
+        }
 
+        this._cancelRequest();
         this._active = false;
         this.emit('stopped');
     }
 
+    _onRouteUpdated() {
+        if (Params[this._query.transportation] && this._route.path.length >= 2)
+            this._initFromRoute();
+        else
+            this.stop();
+    }
+
     _initFromRoute() {
+        this._transportation = this._query.transportation;
+        this._params = Params[this._transportation];
+        // what the route was asked for
+        this._points = this._requestedPoints ?? this._query.filledPoints;
         this._path = this._route.path;
         this._turnPoints = this._route.turnPoints;
         this._cumulative = NavGeometry.cumulativeDistances(this._path);
         let hint = 0;
         this._turnPointDistances = this._turnPoints.map((turnPoint) => {
+            /* a turn point is a node of the path. The nearest place could be
+             * a different one, when the route passes a street twice
+             */
+            const {latitude, longitude} = turnPoint.coordinate;
+            const node = this._path.findIndex((c, i) =>
+                i >= hint && c.latitude === latitude &&
+                c.longitude === longitude);
+
+            if (node >= 0) {
+                hint = node;
+                return this._cumulative[node];
+            }
+
             const match = NavGeometry.matchToPath(this._path,
                                                   turnPoint.coordinate.latitude,
                                                   turnPoint.coordinate.longitude,
@@ -170,7 +223,10 @@ export class Navigator extends GObject.Object {
         this._offRouteCount = 0;
         this._smoothedSpeed = 0;
         this._lastFix = null;
-        this._rerouting = false;
+        this._offRoute = false;
+        this._request = null;
+        this._retryDelay = 0;
+        this._nextTry = 0;
     }
 
     _announceDeparture() {
@@ -200,37 +256,57 @@ export class Navigator extends GObject.Object {
             return;
         }
 
-        this._processFix(location.latitude, location.longitude);
+        this._processFix(location.latitude, location.longitude,
+                         Math.max(location.accuracy, 0));
     }
 
-    _processFix(latitude, longitude) {
-        if (this._rerouting)
-            return;
-
+    _processFix(latitude, longitude, accuracy) {
         const location = { latitude: latitude, longitude: longitude };
-        const match = this._lastAlong === null ?
-            NavGeometry.matchToPath(this._path, location.latitude,
-                                    location.longitude) :
+        // the position is somewhere in a circle, off the route is all of it
+        const tolerance = this._params.offRouteDistance + accuracy;
+        const matchWithin = (behind, ahead) =>
             NavGeometry.matchToPathScored(this._path, this._cumulative,
-                                          location.latitude,
-                                          location.longitude,
-                                          this._lastAlong,
-                                          this._segmentHint,
-                                          MATCH_WINDOW_BEHIND,
-                                          MATCH_WINDOW_AHEAD,
-                                          this._params.offRouteDistance);
+                                          latitude, longitude,
+                                          this._lastAlong ?? 0,
+                                          this._segmentHint, behind, ahead,
+                                          tolerance);
+        let match;
+
+        if (this._lastAlong === null) {
+            // prefers the start, a round trip ends at the same place
+            match = matchWithin(0, Infinity);
+            if (match.crossTrackDistance <= tolerance)
+                this._skipManeuvers(match);
+        } else {
+            match = matchWithin(MATCH_WINDOW_BEHIND, MATCH_WINDOW_AHEAD);
+        }
 
         this._updateSpeed(location);
 
-        if (match.crossTrackDistance > this._params.offRouteDistance) {
-            if (++this._offRouteCount >= OFF_ROUTE_HYSTERESIS) {
+        if (match.crossTrackDistance > tolerance) {
+            if (++this._offRouteCount < OFF_ROUTE_HYSTERESIS)
+                return;
+
+            // maybe further along the route, e.g. after a tunnel
+            match = matchWithin(Infinity, Infinity);
+            if (match.crossTrackDistance > tolerance) {
+                this._offRoute = true;
+                this.emit('off-route', latitude, longitude);
                 this._reroute(location);
                 return;
             }
-            return;
+            this._skipManeuvers(match);
         }
 
         this._offRouteCount = 0;
+
+        // back on the route, a new one is not needed anymore
+        if (this._offRoute) {
+            this._offRoute = false;
+            this._cancelRequest();
+            this._retryDelay = 0;
+            this._nextTry = 0;
+        }
 
         const along = this._cumulative[match.segmentIndex] +
                       match.alongSegment;
@@ -255,11 +331,20 @@ export class Navigator extends GObject.Object {
                   match.latitude, match.longitude);
     }
 
+    // go on with the first maneuver after a place anywhere on the route
+    _skipManeuvers(match) {
+        const along = this._cumulative[match.segmentIndex] + match.alongSegment;
+        const next = this._turnPointDistances.findIndex((distance, i) =>
+            i > 0 && distance > along);
+
+        this._nextIndex = next > 0 ? next : this._turnPoints.length - 1;
+    }
+
     _updateSpeed(location) {
-        const now = Date.now();
+        const now = this._now();
 
         if (this._lastFix) {
-            const dt = (now - this._lastFix.time) / 1000;
+            const dt = now - this._lastFix.time;
 
             if (dt > 0) {
                 const d = NavGeometry.distance(this._lastFix.latitude,
@@ -284,7 +369,7 @@ export class Navigator extends GObject.Object {
         let advanced = 0;
 
         while (this._nextIndex < this._turnPoints.length &&
-               along >= this._turnPointDistances[this._nextIndex] -
+               along >= this._turnPointDistances[this._nextIndex] +
                         this._params.passedDistance) {
             if (advanced >= MAX_MANEUVERS_PER_FIX)
                 break;
@@ -360,36 +445,67 @@ export class Navigator extends GObject.Object {
         this.emit('announcement', text);
     }
 
+    _cancelRequest() {
+        if (!this._request)
+            return;
+
+        this._request = null;
+        Application.routingDelegator.graphHopper.cancelCurrentRequest();
+    }
+
+    _onRerouteFailed() {
+        this._retryDelay = Math.min(Math.max(this._retryDelay * 2,
+                                             MIN_RETRY_DELAY),
+                                    MAX_RETRY_DELAY);
+        this._nextTry = this._now() + this._retryDelay;
+        this.emit('reroute-failed', false);
+    }
+
+    /* ask for a route from here, one request at a time. The old route stays
+     * until there is a new one
+     */
     _reroute(location) {
-        this._rerouting = true;
-        this._offRouteCount = 0;
-        this.emit('rerouting');
+        if (this._request || this._now() < this._nextTry)
+            return;
+
+        if (!this._networkAvailable) {
+            // costs nothing, so there is no need to wait longer each time
+            this.emit('reroute-failed', true);
+            return;
+        }
 
         const passedVias =
             this._turnPoints.slice(0, this._nextIndex)
                             .filter((turnPoint) => turnPoint.isStop())
                             .length - 1;
-        const filledPoints = this._query.filledPoints;
         const remaining =
-            filledPoints.slice(Math.min(passedVias + 1,
-                                        filledPoints.length - 1));
+            this._points.slice(Math.min(passedVias + 1,
+                                        this._points.length - 1));
         const points = [
             { place: { location: { latitude:  location.latitude,
                                    longitude: location.longitude } } },
             ...remaining
         ];
-        const router = Application.routingDelegator.graphHopper;
+        const request = {};
 
-        router.fetchRouteAsync(points, this._transportation,
-                               (routeResult, exception) => {
-            if (!this._active)
+        this._request = request;
+        this.emit('rerouting');
+
+        Application.routingDelegator.graphHopper.fetchRouteAsync(
+            points, this._transportation, (routeResult, exception) => {
+            // stopped, back on the route, or another route was chosen
+            if (this._request !== request)
                 return;
 
+            this._request = null;
+
             if (routeResult) {
+                this._requestedPoints = points;
                 this._route.update(routeResult);
+                this._requestedPoints = null;
             } else {
                 Utils.debug('Rerouting failed: ' + exception);
-                this._rerouting = false;
+                this._onRerouteFailed();
             }
         });
     }
@@ -406,6 +522,11 @@ GObject.registerClass({
                                     GObject.TYPE_DOUBLE] },
         'announcement': { param_types: [GObject.TYPE_STRING] },
         'rerouting': {},
+        // there is no new route for now, e.g. offline. The old one stays
+        'reroute-failed': { param_types: [GObject.TYPE_BOOLEAN] },
+        // the position, while there is no route from there
+        'off-route': { param_types: [GObject.TYPE_DOUBLE,
+                                     GObject.TYPE_DOUBLE] },
         'finished': {},
         'stopped': {},
         'fix-rejected': { param_types: [GObject.TYPE_DOUBLE] }
