@@ -3,6 +3,13 @@ using Gtk 4.0;
 menu context-menu {
   section {
     item {
+      label: _("Show Place Here");
+      action: "view.show-place-here";
+    }
+  }
+
+  section {
+    item {
       label: _("Route from Here");
       action: "view.route-from-here";
     }

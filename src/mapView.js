@@ -221,6 +221,9 @@ export class MapView extends Gtk.Overlay {
         this._connectRouteSignals();
 
         let actions = {
+            'show-place-here': {
+                onActivate: () => this._onShowPlaceHereActivated()
+            },
             'route-from-here': {
                 onActivate: () => this._onRouteFromHereActivated()
             },
@@ -266,6 +269,15 @@ export class MapView extends Gtk.Overlay {
         this._secondaryClickGesture.connect('pressed',
                                             this._onSecondaryClick.bind(this));
         this.map.add_controller(this._secondaryClickGesture);
+
+        const keyController =
+            new Gtk.EventControllerKey({ propagation_phase:
+                                         Gtk.PropagationPhase.CAPTURE });
+
+        keyController.connect('key-pressed',
+                              (controller, keyval, keycode, state) =>
+                              this._onMapKeyPressed(keyval, state));
+        this.map.add_controller(keyController);
 
         this._longPressGesture = new Gtk.GestureLongPress({ touch_only: true });;
         this._longPressGesture.connect('pressed',
@@ -1366,6 +1378,34 @@ export class MapView extends Gtk.Overlay {
 
         this._contextMenu.pointing_to = rect;
         this._contextMenu.popup();
+    }
+
+    // the context menu for the keyboard, in the middle of what is visible
+    _onMapKeyPressed(keyval, state) {
+        if (keyval !== Gdk.KEY_Menu &&
+            !(keyval === Gdk.KEY_F10 && state & Gdk.ModifierType.SHIFT_MASK))
+            return false;
+
+        this._showContextMenuAt(this.get_width() / 2, this.visibleHeight / 2);
+
+        return true;
+    }
+
+    _showPlaceAt(latitude, longitude) {
+        const location = new Location({ latitude, longitude, accuracy: 0 });
+
+        // the map only moves if the place would be covered
+        this.showPlace(new Place({ location, store: false }), true);
+    }
+
+    // a place where the middle of the visible part of the map is
+    showPlaceInTheMiddle() {
+        this._showPlaceAt(...this.map.viewport.widget_coords_to_location(
+            this.map, this.get_width() / 2, this.visibleHeight / 2));
+    }
+
+    _onShowPlaceHereActivated() {
+        this._showPlaceAt(this._latitude, this._longitude);
     }
 
     _onRouteFromHereActivated() {
