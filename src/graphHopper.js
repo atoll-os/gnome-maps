@@ -53,6 +53,9 @@ const Sign = {
     UTURN_RIGHT: 8
 }
 
+// HTTP session timeout (in seconds)
+const TIMEOUT = 30;
+
 export const KEY = 'VCIHrHj0pDKb8INLpT4s5hVadNmJ1Q3vi0J4nJYP';
 
 export class GraphHopper {
@@ -63,7 +66,8 @@ export class GraphHopper {
 
     constructor({query, route}) {
         this._requestCancellable = null;
-        this._session = new Soup.Session({ user_agent : 'gnome-maps/' + pkg.version });
+        this._session = new Soup.Session({ user_agent : 'gnome-maps/' + pkg.version,
+                                           timeout:     TIMEOUT });
         this._baseURL = "https://graphhopper.com/api/1/route?";
         this._locale  = GLib.get_language_names()[0];
         this._route   = route;
@@ -85,22 +89,23 @@ export class GraphHopper {
 
         this._session.send_and_read_async(msg, GLib.PRIORITY_DEFAULT, this._requestCancellable,
                                           (source,res) => {
-            let bytes = this._session.send_and_read_finish(res);
-            let body = bytes ? Utils.getBufferText(bytes.get_data()) : null;
+            let result;
 
             try {
-                let result = this._parseMessage({ status_code:   msg.get_status(),
-                                                  response_body: body,
-                                                  uri:           url });
-                if (!result)
-                    callback(null, null);
-                else
-                    callback(result, null);
+                let bytes = this._session.send_and_read_finish(res);
+                let body = bytes ? Utils.getBufferText(bytes.get_data()) : null;
+
+                result = this._parseMessage({ status_code:   msg.get_status(),
+                                              response_body: body,
+                                              uri:           url });
             } catch (e) {
-                if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                // errors of the parser have no domain to match
+                if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                     callback(null, e);
-                }
+                return;
             }
+
+            callback(result ?? null, null);
         });
     }
 
