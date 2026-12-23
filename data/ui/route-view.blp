@@ -151,6 +151,7 @@ template $Gjs_RouteView: Box {
       name: "turnByTurn";
 
       child: LinkButton {
+        can-shrink: true;
         label: _("Route search by GraphHopper");
         focusable: true;
         receives-default: true;
@@ -169,6 +170,7 @@ template $Gjs_RouteView: Box {
         halign: fill;
 
         LinkButton {
+          can-shrink: true;
           label: _("Itineraries provided by Transitous");
           halign: center;
           hexpand: true;
