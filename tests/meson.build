@@ -2,6 +2,9 @@ tests = ['addressTest', 'boundingBoxTest', 'colorTest', 'downloadsTest', 'epafTe
          'placeIconsTest', 'placeStoreTest', 'placeZoomTest', 'timeTest', 'translationsTest',
          'utilsTest', 'urisTest', 'wikipediaTest']
 
+# these need a display
+window_tests = ['narrowWindowTest', 'wideWindowTest']
+
 # suffix for source resources (so we get /org/gnome/Maps or
 # /org/gnome/Maps/Devel, depending on the profile)
 if (get_option('profile') == 'development')
@@ -10,7 +13,7 @@ else
 	suffix = ''
 endif
 
-foreach test : tests
+foreach test : tests + window_tests
   script_conf = configuration_data()
   script_conf.set('GJS', gjs.full_path())
   script_conf.set('PACKAGE_VERSION', version)
@@ -60,3 +63,40 @@ foreach test : tests
   )
 endforeach
 
+xvfb_run = find_program('xvfb-run', required: false)
+dbus_run_session = find_program('dbus-run-session', required: false)
+
+if xvfb_run.found() and dbus_run_session.found()
+  test_schemas = custom_target(
+    'test-schemas',
+    input: '../data/org.gnome.Maps.gschema.xml',
+    output: 'gschemas.compiled',
+    command: [find_program('glib-compile-schemas'), '--targetdir', '@OUTDIR@',
+              meson.project_source_root() / 'data'],
+    build_by_default: true,
+  )
+
+  foreach test : window_tests
+    test(test, xvfb_run,
+         args: ['-a', '-s', '-screen 0 1280x1024x24', dbus_run_session, '--', 'sh',
+                test_wrapper,
+                'tests/@0@'.format(test),
+                src_gresource,
+                data_gresource,
+                shields_gresource,
+                test_gresource],
+         depends: [test_schemas],
+         env: {
+           'LANG': 'en_US.utf8',
+           'LC_ALL': 'en_US.utf8',
+           'GDK_BACKEND': 'x11',
+           'GSK_RENDERER': 'cairo',
+           'GTK_A11Y': 'none',
+           'GDK_DEBUG': 'no-portals',
+           'GSETTINGS_BACKEND': 'memory',
+           'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(),
+           'XDG_DATA_HOME': meson.current_build_dir() / test + '-data',
+           'NO_AT_BRIDGE': '1',
+         })
+  endforeach
+endif
