@@ -100,6 +100,17 @@ popover.suggestions list > row:selected:active {
   background-color: alpha(currentColor, .19);
 }
 
+/* the theme has more space around a list that scrolls */
+popover.suggestions .categories > viewport > list {
+  padding: 0;
+}
+
+popover.suggestions .categories > viewport > list > row {
+  margin: 0;
+  padding: 0 12px;
+  min-height: 32px;
+}
+
 label.italic {
   font-style: italic;
 }
@@ -187,5 +198,63 @@ button.card.circular {
 }
 
 .preferences-map-row {
+  padding: 0;
+}
+
+/* a narrow window */
+.narrow button.card.circular {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* above the bar with the place or the route, and its buttons */
+.narrow toastoverlay > toast {
+  margin-bottom: 150px;
+}
+
+.search-row {
+  padding: 6px;
+  background-color: @headerbar_bg_color;
+  box-shadow: inset 0 1px @headerbar_shade_color;
+}
+
+.search-row entry,
+.search-row menubutton > button {
+  min-height: 44px;
+}
+
+.search-row menubutton > button {
+  min-width: 44px;
+}
+
+.search-row + actionbar > revealer > box {
+  box-shadow: none;
+}
+
+/* below the handle */
+.search-results .maps-stack {
+  padding-top: 24px;
+}
+
+.search-results list {
+  background: none;
+}
+
+.search-results .places {
+  margin: 0 6px 6px;
+}
+
+.search-results .places > row {
+  padding: 3px 6px;
+}
+
+.search-results row {
+  min-height: 38px;
+  border-radius: 9px;
+}
+
+.narrow actionbar button {
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
 }

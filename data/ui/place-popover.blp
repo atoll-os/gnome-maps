@@ -43,14 +43,23 @@ template $Gjs_PlacePopover: $Gjs_SearchPopover {
           }
         }
 
-        ListBox poiMainCategoriesListBox {
-          vexpand: true;
-          hexpand: true;
+        ScrolledWindow mainCategoriesScrolledWindow {
+          styles [
+            "categories",
+          ]
+
+          hscrollbar-policy: never;
+          propagate-natural-height: true;
 
           layout {
             row: 1;
             column: 0;
           }
+
+          child: ListBox poiMainCategoriesListBox {
+            vexpand: true;
+            hexpand: true;
+          };
         }
       };
     }
@@ -58,7 +67,13 @@ template $Gjs_PlacePopover: $Gjs_SearchPopover {
     StackPage {
       name: "poiSubCategories";
 
-      child: Adw.Bin poiSubCategories {
+      child: ScrolledWindow poiSubCategories {
+        styles [
+          "categories",
+        ]
+
+        hscrollbar-policy: never;
+        propagate-natural-height: true;
         vexpand: true;
         hexpand: true;
       };
@@ -85,6 +100,10 @@ template $Gjs_PlacePopover: $Gjs_SearchPopover {
         child: ListBox list {
           hexpand: true;
           vexpand: true;
+
+          styles [
+            "places",
+          ]
         };
       };
     }

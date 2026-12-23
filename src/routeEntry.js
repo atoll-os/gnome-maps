@@ -115,7 +115,7 @@ export class RouteEntry extends Gtk.Grid {
          * popover is already shown. In that case let the default keyhandler
          * of the entry handle the event.
          */
-        if (!entry.popover.visible && keyval === Gdk.KEY_Escape) {
+        if (!entry.popover.isShowing && keyval === Gdk.KEY_Escape) {
             Application.application.mainWindow.closeAuxillary();
 
             return true;

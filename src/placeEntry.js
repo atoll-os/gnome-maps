@@ -246,7 +246,7 @@ export class PlaceEntry extends Gtk.Entry {
             /* if the popover is not already showing and there are previous
              * results when pressing arrow down, show the results
              */
-            if (direction === 1 && !this._popover.visible && length > 0) {
+            if (direction === 1 && !this._popover.isShowing && length > 0) {
                 this._popover.popup();
                 return true;
             }
@@ -266,7 +266,7 @@ export class PlaceEntry extends Gtk.Entry {
          * In case the popover isn't already showing (e.g. showing POI search)
          * trigger a search, allowing explicitly searching for short strings
          */
-        if (!this._popover.visible && this.text.length > 0 &&
+        if (!this._popover.isShowing && this.text.length > 0 &&
             this.text.length < MIN_CHARS_COMPLETION &&
             !(this.text.length > 0 && this.text[0].match(IDEOGRAPH_PATTERN))) {
             this._handleSearchInput();

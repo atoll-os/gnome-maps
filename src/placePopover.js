@@ -36,6 +36,8 @@ export class PlacePopover extends SearchPopover {
     constructor({maxChars, hasPoiBrowser = false, ...params}) {
         super(params);
 
+        this._sheet = null;
+        this._sheetHeight = 0;
         this._maxChars = maxChars;
 
         this.list.connect('row-activated', (list, row) => {
@@ -85,6 +87,7 @@ export class PlacePopover extends SearchPopover {
             let subcategoryListBox =
                 this._createSubcategoryListBox(row.mainCategory, row);
 
+            this._subcategoryListBox = subcategoryListBox;
             this._poiSubCategories.child = subcategoryListBox;
             this._stack.set_visible_child_full('poiSubCategories',
                                                Gtk.StackTransitionType.SLIDE_LEFT);
@@ -92,7 +95,7 @@ export class PlacePopover extends SearchPopover {
             this._poiMainCategoriesListBox.unselect_all();
 
             // grab focus on entry to enable continued keyboard navigation
-            this.get_parent().grab_focus();
+            this._entry.grab_focus();
         });
     }
 
@@ -114,7 +117,7 @@ export class PlacePopover extends SearchPopover {
 
         listBox.connect('row-activated', (list, row) => {
             // grab focus on entry to enable continued keyboard navigation
-            this.get_parent().grab_focus();
+            this._entry.grab_focus();
 
             if (row === goBackRow) {
                 // slide back to main
@@ -160,11 +163,83 @@ export class PlacePopover extends SearchPopover {
     }
 
     _showPopover() {
-        let {x, y, width, height} = this.get_parent().get_allocation();
+        this._limitHeight();
 
-        // Magic number to make the alignment pixel perfect.
-        this.width_request = width + 20;
+        if (!this._sheet) {
+            let {x, y, width, height} = this.get_parent().get_allocation();
+
+            // Magic number to make the alignment pixel perfect.
+            this.width_request = width + 20;
+        }
+
         this.popup();
+    }
+
+    // the lists scroll instead of getting higher than the map
+    _limitHeight() {
+        const height = this._sheet ? this._sheetHeight :
+                                     this._entry?.mapView?.get_height();
+
+        if (!height)
+            return;
+
+        for (const scrolledWindow of [this._scrolledWindow,
+                                      this._mainCategoriesScrolledWindow,
+                                      this._poiSubCategories]) {
+            scrolledWindow.max_content_height = height;
+        }
+    }
+
+    // how high the lists in the sheet get at most
+    set sheetHeight(height) {
+        this._sheetHeight = height;
+        this._limitHeight();
+    }
+
+    /* show the content in this bottom sheet, or in the popover if it is null.
+     * The sheet is used just like the popover: the entry keeps the focus
+     */
+    set sheet(sheet) {
+        if (this._sheet === sheet)
+            return;
+
+        this.popdown();
+
+        if (this._sheet)
+            this._sheet.sheet = null;
+        else
+            this.child = null;
+
+        this._sheet = sheet;
+        this._limitHeight();
+
+        if (sheet)
+            sheet.sheet = this._stack;
+        else
+            this.child = this._stack;
+    }
+
+    // whether the content is shown, wherever it is
+    get isShowing() {
+        return this._sheet ? this._sheet.open : this.visible;
+    }
+
+    popup() {
+        if (this._sheet) {
+            this._sheet.open = true;
+            // opening it can move the focus
+            if (!this._entry.has_focus && !this._entry.get_focus_child())
+                this._entry.grab_focus();
+        } else {
+            super.popup();
+        }
+    }
+
+    popdown() {
+        if (this._sheet)
+            this._sheet.open = false;
+        else
+            super.popdown();
     }
 
     handleArrowKey(direction) {
@@ -196,7 +271,7 @@ export class PlacePopover extends SearchPopover {
         let listBox = this._getCurrentListBox();
         let row = listBox.get_selected_row();
 
-        if (this.visible && row)
+        if (this.isShowing && row)
             row.activate();
     }
 
@@ -204,7 +279,7 @@ export class PlacePopover extends SearchPopover {
         if (this._stack.visible_child === this._poiMainCategories)
             return this._poiMainCategoriesListBox;
         else if (this._stack.visible_child === this._poiSubCategories)
-            return this._poiSubCategories.child;
+            return this._subcategoryListBox;
         else
             return this.list;
     }
@@ -221,14 +296,14 @@ export class PlacePopover extends SearchPopover {
         this._stack.visible_child = this._poiMainCategories;
         this._poiMainCategoriesListBox.select_row(firstRow);
 
-        if (!this.visible)
+        if (!this.isShowing)
             this._showPopover();
     }
 
     showSpinner(transitionType = Gtk.StackTransitionType.CROSSFADE) {
         this._stack.set_visible_child_full('spinner', transitionType);
 
-        if (!this.visible)
+        if (!this.isShowing)
             this._showPopover();
 
         this._numResults = 0;
@@ -237,16 +312,13 @@ export class PlacePopover extends SearchPopover {
     showResult() {
         this._stack.visible_child = this._scrolledWindow;
 
-        const mapView = this._entry?.mapView;
-        if (mapView) {
-            this._scrolledWindow.max_content_height = mapView.get_height();
-        }
+        this._limitHeight();
 
         let row = this.list.get_row_at_index(0);
         if (row)
             this.list.select_row(row);
 
-        if (!this.visible)
+        if (!this.isShowing)
             this._showPopover();
     }
 
@@ -321,6 +393,7 @@ GObject.registerClass({
                         'noResultsLabel',
                         'errorLabel',
                         'poiMainCategories',
+                        'mainCategoriesScrolledWindow',
                         'poiMainCategoriesListBox',
                         'poiSubCategories',
                         'distanceLabelSizeGroup' ],

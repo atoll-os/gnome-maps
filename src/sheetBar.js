@@ -37,6 +37,7 @@ export class SheetBar extends Gtk.Box {
         super(params);
 
         this._closeButton.connect('clicked', () => this.emit('dismissed'));
+        this._searchButton.connect('clicked', () => this.emit('search'));
     }
 
     // follow the details of a place view
@@ -90,9 +91,10 @@ export class SheetBar extends Gtk.Box {
 
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/sheet-bar.ui',
-    InternalChildren: [ 'title', 'subtitle', 'closeButton', 'buttons' ],
+    InternalChildren: [ 'title', 'subtitle', 'searchButton', 'closeButton', 'buttons' ],
     Signals: {
         // the button to dismiss the place or the route was clicked
-        'dismissed': {}
+        'dismissed': {},
+        'search': {}
     }
 }, SheetBar);

@@ -4,6 +4,14 @@ using Adw 1;
 menu hamburgerMenu {
   section {
     item {
+      action: "win.show-map-center";
+      label: _("Show Place at Map _Center");
+      hidden-when: "action-disabled";
+    }
+  }
+
+  section {
+    item {
       action: "app.osm-account-setup";
       label: _("_Set up OpenStreetMap Account…");
     }
@@ -42,7 +50,8 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
 
     setters {
       multiLayoutView.layout-name: "narrow";
-      actionBar.visible: true;
+      bottomBars.visible: true;
+      mainMenuButton.visible: false;
       closeSidebarButton.icon-name: "window-close-symbolic";
       closeSidebarButton.tooltip-text: _("Close");
       sidebarHeaderBar.show-end-title-buttons: false;
@@ -120,23 +129,55 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
           vexpand: true;
 
           Grid grid {
-            Overlay mapOverlay {
-              [overlay]
-              Revealer licenseRevealer {
-                transition-type: crossfade;
-                halign: end;
-                valign: start;
-              }
+            // the results of a search on a narrow window
+            Adw.BottomSheet resultsSheet {
+              modal: false;
+              can-open: false;
+
+              styles [
+                "search-results",
+              ]
+
+              content: Overlay mapOverlay {
+                [overlay]
+                Revealer licenseRevealer {
+                  transition-type: crossfade;
+                  halign: end;
+                  valign: start;
+                }
+              };
             }
 
-            ActionBar actionBar {
+            Box bottomBars {
               visible: false;
+              orientation: vertical;
 
               layout {
                 column: 0;
                 row: 1;
                 column-span: 2;
               }
+
+              Box searchRow {
+                spacing: 6;
+
+                styles [
+                  "search-row",
+                ]
+
+                MenuButton {
+                  menu-model: hamburgerMenu;
+                  tooltip-text: _("Main Menu");
+                  primary: true;
+                  icon-name: "open-menu-symbolic";
+
+                  styles [
+                    "flat",
+                  ]
+                }
+              }
+
+              ActionBar actionBar {}
             }
           }
         };
