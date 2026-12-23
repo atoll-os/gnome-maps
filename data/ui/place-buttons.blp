@@ -1,6 +1,38 @@
 using Gtk 4.0;
 using Adw 1;
 
+menu moreMenu {
+  section {
+    item {
+      label: _("Route from Here");
+      action: "place.route-from-here";
+    }
+
+    item {
+      label: _("Add Intermediate Destination");
+      action: "place.add-intermediate-destination";
+    }
+
+    item {
+      label: _("Route to Here");
+      action: "place.route-to-here";
+    }
+  }
+
+  section {
+    item {
+      label: _("Copy Location");
+      action: "place.copy-location";
+    }
+
+    item {
+      label: _("Edit on OpenStreetMap");
+      action: "place.edit";
+      hidden-when: "action-disabled";
+    }
+  }
+}
+
 template $Gjs_PlaceButtons: Box {
   spacing: 6;
 
@@ -60,6 +92,19 @@ template $Gjs_PlaceButtons: Box {
     // Translators: This is a tooltip
     tooltip-text: _("Edit on OpenStreetMap");
     icon-name: "document-edit-symbolic";
+
+    styles [
+      "circular",
+    ]
+  }
+
+  MenuButton moreButton {
+    visible: false;
+    valign: center;
+    menu-model: moreMenu;
+    // Translators: This is a tooltip
+    tooltip-text: _("More");
+    icon-name: "view-more-symbolic";
 
     styles [
       "circular",
