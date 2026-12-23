@@ -1,0 +1,20 @@
+# Atoll's patches to GNOME Maps
+
+`atoll-51` is upstream's [gnome-maps](https://gitlab.gnome.org/GNOME/gnome-maps) tag `51.2` (the version in Debian
+sid) plus the commits below, rebased onto every upstream tag. Every commit but those marked "only for Atoll" is written
+to go upstream; offering one there is done by hand, not by an agent.
+
+| Commit | From | Needs Priel | State |
+| --- | --- | --- | --- |
+| placeView: Handle a logo that fails to load | Atoll | no | carried, a fix for every width |
+| ui: Fit 360 px with large text | Atoll | no | carried |
+| mapView: Consider a covered part of the map | Atoll | no | carried |
+| mainWindow: A place sheet beside the map | Atoll | no | carried |
+| tests: Places and routes in the window | Atoll | no | carried |
+| Update German translation | Atoll | no | carried |
+| docs: Describe Atoll's changes | Atoll | no | only for Atoll, not upstream |
+
+What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md).
+
+`meson test` runs `tests/narrowWindowTest.js` and `tests/wideWindowTest.js` if xvfb-run and dbus-run-session are
+installed. They use no network.
