@@ -271,6 +271,10 @@ export class Place extends GObject.Object {
     }
 
     get uniqueID() {
+        // without an OSM object there is only the location to tell them apart
+        if (this.isRawCoordinates)
+            return `${this.location.latitude},${this.location.longitude}`;
+
         return this.osmType + '-' + this.osmId;
     }
 

@@ -25,6 +25,7 @@ import "../src/prototypes.js";
 import "../src/application.js";
 
 import { PlaceStore, PlaceStoreItem } from "../src/placeStore.js";
+import { Location } from "../src/location.js";
 import { Place } from "../src/place.js";
 import { StoredRoute } from "../src/storedRoute.js";
 
@@ -56,6 +57,7 @@ testPre46Migration();
 testForwardCompatibility();
 testRecentRetention();
 testNoSaveDuringLoad();
+testCoordinates();
 
 function testPlaceStore() {
     const storage = new TestStorage(null);
@@ -400,4 +402,20 @@ function testNoSaveDuringLoad() {
     };
     const store = new PlaceStore({ storage });
     store.load();
+}
+
+// places without an OSM object are not all the same
+function testCoordinates() {
+    const store = new PlaceStore({ storage: new TestStorage([]) });
+    const [first, second] = [60.1, 60.2].map(latitude => new Place({
+        store: false,
+        location: new Location({ latitude, longitude: 5.3, accuracy: 0 }),
+    }));
+
+    store.addPlace(first);
+    JsUnit.assertEquals(first, store.get(first));
+    JsUnit.assertNull(store.get(second));
+    store.addPlace(second);
+    JsUnit.assertEquals(second, store.get(second));
+    JsUnit.assertEquals(first, store.get(first));
 }
