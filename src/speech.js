@@ -22,61 +22,78 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
+import {Application} from './application.js';
 import * as Utils from './utils.js';
 
+const PROGRAM = 'espeak-ng';
+
+/**
+ * Speaks the instructions of the navigation, if that was built in, the program
+ * for it is installed, and it is wanted.
+ */
 export class Speech {
 
     constructor() {
         this._subprocess = null;
-        this._language = this._getLanguage();
     }
 
-    get available() {
-        return GLib.find_program_in_path('espeak-ng') !== null;
+    static get available() {
+        return !!pkg.speech && GLib.find_program_in_path(PROGRAM) !== null;
+    }
+
+    connectNavigator(navigator) {
+        let arrived = false;
+
+        navigator.connect('started', () => arrived = false);
+        navigator.connect('announcement',
+                          (_navigator, text) => this.speak(text));
+        navigator.connect('finished', () => arrived = true);
+        navigator.connect('stopped', () => {
+            // the last instruction is the one for the destination
+            if (!arrived)
+                this.cancel();
+        });
+        Application.settings.connect('changed::speak-instructions', () => {
+            if (!Application.settings.get('speak-instructions'))
+                this.cancel();
+        });
     }
 
     _getLanguage() {
-        const locale = GLib.get_language_names()[0] ?? 'en_US';
-        return locale.split('.')[0].split('@')[0].replace('_', '-').toLowerCase();
+        const locale = GLib.get_language_names()[0].split(/[.@]/)[0];
+
+        return locale === 'C' || locale === 'POSIX' ?
+               'en' : locale.replace('_', '-').toLowerCase();
     }
 
     speak(text) {
-        if (!text)
+        if (!text || !Speech.available ||
+            !Application.settings.get('speak-instructions'))
             return;
 
+        // what comes next is more important than the rest of the last one
         this.cancel();
 
         try {
-            this._subprocess =
-                Gio.Subprocess.new(['setsid', 'sh', '-c',
-                                    'espeak-ng --stdout -v "$1" -- "$2" | paplay',
-                                    'sh', this._language, text],
+            const subprocess =
+                Gio.Subprocess.new([PROGRAM, '-v', this._getLanguage(), '--',
+                                    text],
                                    Gio.SubprocessFlags.STDOUT_SILENCE |
                                    Gio.SubprocessFlags.STDERR_SILENCE);
-            const subprocess = this._subprocess;
 
+            this._subprocess = subprocess;
             subprocess.wait_async(null, (source, res) => {
-                try {
-                    source.wait_finish(res);
-                } catch (e) {
-                }
+                source.wait_finish(res);
                 if (this._subprocess === subprocess)
                     this._subprocess = null;
             });
         } catch (e) {
-            Utils.debug('Speech: espeak-ng failed: ' + e.message);
+            Utils.debug('Speech failed: ' + e.message);
         }
     }
 
     cancel() {
-        if (this._subprocess) {
-            const pid = this._subprocess.get_identifier();
-
-            if (pid)
-                GLib.spawn_sync(null, ['kill', '-TERM', '--', `-${pid}`],
-                                null, GLib.SpawnFlags.SEARCH_PATH, null);
-            this._subprocess.force_exit();
-            this._subprocess = null;
-        }
+        this._subprocess?.force_exit();
+        this._subprocess = null;
     }
 }

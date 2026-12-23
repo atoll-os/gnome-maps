@@ -2,6 +2,7 @@
 
 // What the window shows while following a route, on a narrow window
 
+import GLib from 'gi://GLib?version=2.0';
 import Gtk from 'gi://Gtk?version=4.0';
 
 const JsUnit = imports.jsUnit;
@@ -144,6 +145,56 @@ const tests = {
         await wait(50);
         JsUnit.assertEquals('routeView',
                             window.auxillaryView.stack.visible_child_name);
+    },
+
+    async speak() {
+        const {settings} = Application;
+        const path = GLib.getenv('PATH');
+        const dir = GLib.dir_make_tmp(null);
+        const file = `${dir}/spoken`;
+        const read = () => GLib.file_test(file, GLib.FileTest.EXISTS) ?
+            new TextDecoder().decode(GLib.file_get_contents(file)[1]) : '';
+
+        // writes down what it should say
+        GLib.file_set_contents(`${dir}/espeak-ng`,
+                               `#!/bin/sh\necho "$*" >> ${file}\n`);
+        GLib.chmod(`${dir}/espeak-ng`, 0o755);
+        GLib.setenv('PATH', `${dir}:${path}`, true);
+        settings.set('speak-instructions', true);
+        try {
+            pkg.speech = false;
+            start();
+            JsUnit.assertFalse('not built in', bar._speechButton.visible);
+            navigator.stop();
+
+            pkg.speech = true;
+            start();
+            JsUnit.assertTrue(bar._speechButton.visible);
+            await until('first', () =>
+                read().includes('-- In 440 meters: Schritt 1'), 150);
+            // only text, not an option or a command
+            routingDelegator.route.turnPoints[2].instruction = '-v; $(id)';
+            go(3.95);
+            go(4, .4);
+            await until('next', () =>
+                /-- In 4[12]0 meters: -v; \$\(id\)/.test(read()), 150);
+            await settled();
+            assertFits('with the button');
+            JsUnit.assertTrue('for a thumb', size(bar._speechButton).width >= 44);
+
+            bar._speechButton.emit('clicked');
+            JsUnit.assertFalse(settings.get('speak-instructions'));
+
+            const spoken = read();
+
+            go(4, 7);
+            await wait(200);
+            JsUnit.assertEquals('silent', spoken, read());
+        } finally {
+            settings.set('speak-instructions', false);
+            GLib.setenv('PATH', path, true);
+            delete pkg.speech;
+        }
     },
 
     async roundabout() {

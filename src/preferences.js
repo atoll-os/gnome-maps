@@ -25,6 +25,7 @@ import Adw from "gi://Adw";
 
 import {Application} from './application.js';
 import "./preferencesDownloads.js";
+import {Speech} from './speech.js';
 
 export class PreferencesDialog extends Adw.PreferencesDialog {
 
@@ -34,6 +35,7 @@ export class PreferencesDialog extends Adw.PreferencesDialog {
         Application.settings.connect('changed::measurement-system',
                                      () => this._measurementSystemChanged());
         this._measurementSystemChanged();
+        this._navigationGroup.visible = Speech.available;
         this._measurementRow.connect('notify::selected',
                                      () => this._onMeasurementSystemSelected());
     }
@@ -58,7 +60,7 @@ export class PreferencesDialog extends Adw.PreferencesDialog {
 GObject.registerClass(
     {
         Template: "resource:///org/gnome/Maps/ui/preferences.ui",
-        InternalChildren: [ 'measurementRow' ],
+        InternalChildren: [ 'measurementRow', 'navigationGroup' ],
     },
     PreferencesDialog
 );

@@ -44,6 +44,7 @@ import {PrintOperation} from './printOperation.js';
 import {SearchBar} from './searchBar.js';
 import {ShapeLayer} from './shapeLayer.js';
 import './sheetBar.js';
+import {Speech} from './speech.js';
 import * as Utils from './utils.js';
 import {RouteQuery} from './routeQuery.js';
 import {ZoomAndRotateControls} from './zoomAndRotateControls.js';
@@ -219,6 +220,8 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         this._navigationBanner.connectNavigator(navigator);
         this._navigationBar.connectNavigator(navigator);
+        this._speech = new Speech();
+        this._speech.connectNavigator(navigator);
         this._navigationMode = new NavigationMode({ navigator,
                                                     mapView: this._mapView,
                                                     window:  this });
@@ -407,6 +410,10 @@ export class MainWindow extends Adw.ApplicationWindow {
             'reset-rotation': {
                 accels: ['<Alt>Up'],
                 onActivate: () => { this._mapView.map.viewport.rotation = 0.0; }
+            },
+            'speak-instructions': {
+                paramType: 'b',
+                setting: 'speak-instructions'
             },
             'show-scale': {
                 accels: ['<Shift><Primary>S'],

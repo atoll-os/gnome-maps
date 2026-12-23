@@ -62,6 +62,8 @@ application.register(null);
 Application.downloads.getFile = () => new Promise(() => {});
 Application.downloads.processQueue = () => {};
 Application.settings.set('last-viewed-location', [LATITUDE, LONGITUDE]);
+// not a sound from the tests
+Application.settings.set('speak-instructions', false);
 Application.settings.set('zoom-level', 15);
 Application.settings.set('window-size', SIZE);
 application.activate();
@@ -80,8 +82,8 @@ export function wait(ms) {
     }));
 }
 
-export async function until(what, condition) {
-    for (let i = 0; i < 60; i++) {
+export async function until(what, condition, tries = 60) {
+    for (let i = 0; i < tries; i++) {
         if (condition())
             return;
         await wait(30);

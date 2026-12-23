@@ -90,5 +90,10 @@
       <summary>Show location marker</summary>
       <description>Whether to show the user location marker (when location is known).</description>
     </key>
+    <key name="speak-instructions" type="b">
+      <default>true</default>
+      <summary>Speak instructions</summary>
+      <description>Whether to speak the instructions of the navigation (when speech is available).</description>
+    </key>
   </schema>
 </schemalist>

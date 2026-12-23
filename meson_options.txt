@@ -1,1 +1,2 @@
 option('profile', type: 'combo', choices: ['default', 'development'], value: 'default')
+option('speech', type: 'boolean', value: true, description: 'Speak the instructions of the navigation, if espeak-ng is installed')

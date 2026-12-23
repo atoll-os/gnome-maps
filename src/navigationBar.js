@@ -24,6 +24,7 @@ import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {Application} from './application.js';
+import {Speech} from './speech.js';
 import * as Time from './time.js';
 import * as Utils from './utils.js';
 
@@ -36,9 +37,21 @@ export class NavigationBar extends Gtk.Box {
         const route = Application.routingDelegator.route;
 
         navigator.connect('started',
-                          () => this._show(route.distance, route.time));
+                          () => {
+            this._speechButton.visible = Speech.available;
+            this._show(route.distance, route.time);
+        });
+        Application.settings.connect('changed::speak-instructions',
+                                     () => this._updateSpeechButton());
+        this._updateSpeechButton();
         navigator.connect('progress', (_navigator, _index, _toNext, distance,
                                        time) => this._show(distance, time));
+    }
+
+    _updateSpeechButton() {
+        this._speechButton.icon_name =
+            Application.settings.get('speak-instructions') ?
+            'audio-volume-high-symbolic' : 'audio-volume-muted-symbolic';
     }
 
     // meters and milliseconds
@@ -57,5 +70,6 @@ export class NavigationBar extends Gtk.Box {
 
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/navigation-bar.ui',
-    InternalChildren: [ 'arrival', 'remainingTime', 'remainingDistance' ]
+    InternalChildren: [ 'arrival', 'remainingTime', 'remainingDistance',
+                        'speechButton' ]
 }, NavigationBar);

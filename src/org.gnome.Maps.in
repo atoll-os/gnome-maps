@@ -3,6 +3,7 @@ imports.package.init({ name: "gnome-maps",
                        version: "@PACKAGE_VERSION@",
                        prefix: "@prefix@",
                        libdir: "@libdir@" });
+pkg.speech = @speech@;
 
 import(`resource:///org/gnome/Maps@suffix@/src/main.js`).catch(error => {
     console.error(error);

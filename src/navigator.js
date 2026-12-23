@@ -418,14 +418,27 @@ export class Navigator extends GObject.Object {
         } else if (distanceToNext <= alertDistance) {
             this._announceOnce(this._nextIndex, Stage.ALERT, () =>
                 turnPoint.verbalAlert ??
-                /* Translators: Spoken announcement ahead of the next maneuver.
-                 * The first %s is the distance to it (e.g. "300 m"), the
-                 * second %s is the maneuver instruction (e.g. "Turn left
-                 * onto Main Street"). */
-                _("In %s: %s").format(
-                    Utils.prettyDistance(distanceToNext),
-                    turnPoint.instruction));
+                this._getAlert(distanceToNext, turnPoint.instruction));
         }
+    }
+
+    // units are written out, as they are spoken
+    _getAlert(distance, instruction) {
+        if (Utils.shouldShowImperialUnits()) {
+            const feet = Math.max(Math.round(distance * 3.28084 / 50), 1) * 50;
+
+            /* Translators: Spoken announcement ahead of the next maneuver.
+             * The first %s is the distance to it, the second %s is the
+             * instruction (e.g. "Turn left onto Main Street"). */
+            return _("In %s feet: %s").format(feet, instruction);
+        }
+
+        const meters = Math.max(Math.round(distance / 10), 1) * 10;
+
+        /* Translators: Spoken announcement ahead of the next maneuver.
+         * The first %s is the distance to it, the second %s is the
+         * instruction (e.g. "Turn left onto Main Street"). */
+        return _("In %s meters: %s").format(meters, instruction);
     }
 
     _announceOnce(index, stage, textFn) {

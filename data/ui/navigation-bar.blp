@@ -59,6 +59,19 @@ template $Gjs_NavigationBar: Box {
         }
       }
 
+      ToggleButton speechButton {
+        visible: false;
+        tooltip-text: _("Speak Instructions");
+        action-name: "win.speak-instructions";
+        valign: center;
+
+        styles [
+          "circular",
+          "flat",
+          "touch-target",
+        ]
+      }
+
       Button {
         // Translators: ends the navigation
         label: _("End");
