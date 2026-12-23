@@ -42,145 +42,46 @@ template $Gjs_RouteView: Box {
     selection-mode: none;
   }
 
-  Grid sidebar-route-info-wrapper {
-    hexpand: false;
+  // the results of a search take the place of the details, on a narrow window
+  Stack detailsStack {
+    vhomogeneous: false;
 
-    Grid sidebar-route-info {
-      name: "sidebar-route-info";
-      margin-start: 18;
-      margin-end: 18;
-      margin-top: 12;
-      hexpand: true;
+    Box details {
+      orientation: vertical;
 
-      Label timeInfo {
-        halign: start;
-        hexpand: true;
-      }
+      Grid sidebar-route-info-wrapper {
+        hexpand: false;
 
-      Label distanceInfo {
-        margin-start: 10;
-      }
-    }
-  }
-
-  Grid {
-    vexpand: true;
-    hexpand-set: true;
-
-    styles [
-      "frame",
-    ]
-
-    Revealer transitRevealer {
-      child: Stack transitHeader {
-        transition-type: slide_left_right;
-      };
-
-      layout {
-        column: 0;
-        row: 0;
-      }
-    }
-
-    Stack instructionStack {
-      ScrolledWindow instructionWindow {
-        name: "instruction-window";
-        vexpand: true;
-        margin-start: 0;
-        margin-end: 0;
-        margin-top: 0;
-        margin-bottom: 0;
-        hscrollbar-policy: never;
-        propagate-natural-height: true;
-
-        child: ListBox instructionList {
-          name: "instruction-list";
+        Grid sidebar-route-info {
+          name: "sidebar-route-info";
+          margin-start: 18;
+          margin-end: 18;
+          margin-top: 12;
           hexpand: true;
-        };
-      }
 
-      ScrolledWindow transitWindow {
-        vexpand: true;
-        margin-start: 0;
-        margin-end: 0;
-        margin-top: 0;
-        margin-bottom: 0;
-        hscrollbar-policy: never;
-        propagate-natural-height: true;
-
-        child: Stack transitListStack {
-          transition-type: slide_left_right;
-          vhomogeneous: false;
-
-          StackPage {
-            name: "overview";
-
-            child: ListBox transitOverviewListBox {
-              show-separators: true;
-            };
+          Label timeInfo {
+            halign: start;
+            hexpand: true;
           }
 
-          StackPage {
-            name: "itinerary";
-
-            child: ListBox transitItineraryListBox {
-              selection-mode: none;
-              show-separators: true;
-            };
+          Label distanceInfo {
+            margin-start: 10;
           }
-        };
+        }
       }
 
-      Adw.Spinner instructionSpinner {}
-
-      Label errorLabel {
-        styles [
-          "dimmed",
-        ]
-      }
-
-      layout {
-        column: 0;
-        row: 1;
-      }
-    }
-  }
-
-  Stack linkButtonStack {
-    StackPage {
-      name: "turnByTurn";
-
-      child: LinkButton {
-        can-shrink: true;
-        label: _("Route search by GraphHopper");
-        focusable: true;
-        receives-default: true;
-        uri: "https://graphhopper.com";
+      Grid {
+        vexpand: true;
+        hexpand-set: true;
 
         styles [
-          "small-label",
+          "frame",
         ]
-      };
-    }
 
-    StackPage {
-      name: "transit";
-
-      child: Grid {
-        halign: fill;
-
-        LinkButton {
-          can-shrink: true;
-          label: _("Itineraries provided by Transitous");
-          halign: center;
-          hexpand: true;
-          focusable: true;
-          receives-default: true;
-          uri: "https://transitous.org";
-
-          styles [
-            "small-label",
-          ]
+        Revealer transitRevealer {
+          child: Stack transitHeader {
+            transition-type: slide_left_right;
+          };
 
           layout {
             column: 0;
@@ -188,26 +89,134 @@ template $Gjs_RouteView: Box {
           }
         }
 
-        MenuButton {
-          tooltip-text: _("More Information");
-          popover: transitDisclaimerPopover;
-          halign: fill;
-          margin-top: 6;
-          margin-bottom: 6;
-          margin-end: 6;
-          margin-start: 6;
-          icon-name: "dialog-information-symbolic";
+        Stack instructionStack {
+          ScrolledWindow instructionWindow {
+            name: "instruction-window";
+            vexpand: true;
+            margin-start: 0;
+            margin-end: 0;
+            margin-top: 0;
+            margin-bottom: 0;
+            hscrollbar-policy: never;
+            propagate-natural-height: true;
 
-          styles [
-            "flat",
-          ]
+            child: ListBox instructionList {
+              name: "instruction-list";
+              hexpand: true;
+            };
+          }
+
+          ScrolledWindow transitWindow {
+            vexpand: true;
+            margin-start: 0;
+            margin-end: 0;
+            margin-top: 0;
+            margin-bottom: 0;
+            hscrollbar-policy: never;
+            propagate-natural-height: true;
+
+            child: Stack transitListStack {
+              transition-type: slide_left_right;
+              vhomogeneous: false;
+
+              StackPage {
+                name: "overview";
+
+                child: ListBox transitOverviewListBox {
+                  show-separators: true;
+                };
+              }
+
+              StackPage {
+                name: "itinerary";
+
+                child: ListBox transitItineraryListBox {
+                  selection-mode: none;
+                  show-separators: true;
+                };
+              }
+            };
+          }
+
+          Adw.Spinner instructionSpinner {}
+
+          Label errorLabel {
+            styles [
+              "dimmed",
+            ]
+          }
 
           layout {
-            column: 1;
-            row: 0;
+            column: 0;
+            row: 1;
           }
         }
-      };
+      }
+
+      Stack linkButtonStack {
+        StackPage {
+          name: "turnByTurn";
+
+          child: LinkButton {
+            can-shrink: true;
+            label: _("Route search by GraphHopper");
+            focusable: true;
+            receives-default: true;
+            uri: "https://graphhopper.com";
+
+            styles [
+              "small-label",
+            ]
+          };
+        }
+
+        StackPage {
+          name: "transit";
+
+          child: Grid {
+            halign: fill;
+
+            LinkButton {
+              can-shrink: true;
+              label: _("Itineraries provided by Transitous");
+              halign: center;
+              hexpand: true;
+              focusable: true;
+              receives-default: true;
+              uri: "https://transitous.org";
+
+              styles [
+                "small-label",
+              ]
+
+              layout {
+                column: 0;
+                row: 0;
+              }
+            }
+
+            MenuButton {
+              tooltip-text: _("More Information");
+              popover: transitDisclaimerPopover;
+              halign: fill;
+              margin-top: 6;
+              margin-bottom: 6;
+              margin-end: 6;
+              margin-start: 6;
+              icon-name: "dialog-information-symbolic";
+
+              styles [
+                "flat",
+              ]
+
+              layout {
+                column: 1;
+                row: 0;
+              }
+            }
+          };
+        }
+      }
     }
   }
 }

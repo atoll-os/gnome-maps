@@ -12,6 +12,7 @@ script_conf.set('PACKAGE_VERSION', version)
 script_conf.set('libdir', libdir)
 script_conf.set('prefix', prefix)
 script_conf.set('suffix', suffix)
+script_conf.set('speech', get_option('speech') ? 'true' : 'false')
 
 configure_file(
 	input: 'org.gnome.Maps.in',

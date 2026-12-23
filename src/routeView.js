@@ -32,6 +32,7 @@ import {PlaceStore} from './placeStore.js';
 import {QueryPoint} from './routeQuery.js';
 import {RouteEntry} from './routeEntry.js';
 import {RouteQuery} from './routeQuery.js';
+import {RouteResults} from './routeResults.js';
 import {StoredRoute} from './storedRoute.js';
 import {TransitArrivalDestinationRow} from './transitArrivalDestinationRow.js';
 import {TransitItineraryRow} from './transitItineraryRow.js';
@@ -51,6 +52,7 @@ export class RouteView extends Gtk.Box {
         super(params);
 
         this._mapView = mapView;
+        this._resultsBelow = false;
 
         this._query = Application.routeQuery;
         this._initInstructionList();
@@ -67,9 +69,46 @@ export class RouteView extends Gtk.Box {
         this._initTransportationToggles();
 
         this._initQuerySignals();
+        this._initNavigationButton();
         this._query.addPoint(0);
         this._query.addPoint(1);
         this._switchRoutingMode(Application.routeQuery.transportation);
+    }
+
+    _initNavigationButton() {
+        const navigator = Application.navigator;
+
+        this._startNavigationButton =
+            new Gtk.Button({ label: _("Start Navigation"),
+                             halign: Gtk.Align.CENTER,
+                             margin_top: 12,
+                             margin_bottom: 12,
+                             visible: false,
+                             action_name: 'win.toggle-navigation' });
+        this._startNavigationButton.add_css_class('pill');
+        this._startNavigationButton.add_css_class('suggested-action');
+        this._details.insert_child_after(this._startNavigationButton,
+                                         this._details.get_first_child());
+
+        navigator.connect('started', () => {
+            this._startNavigationButton.label = _("Stop Navigation");
+            this._startNavigationButton.remove_css_class('suggested-action');
+            this._startNavigationButton.add_css_class('destructive-action');
+        });
+        navigator.connect('stopped', () => {
+            this._startNavigationButton.label = _("Start Navigation");
+            this._startNavigationButton.remove_css_class('destructive-action');
+            this._startNavigationButton.add_css_class('suggested-action');
+        });
+    }
+
+    _updateNavigationButton() {
+        const route = Application.routingDelegator.route;
+        const transportation = this._query.transportation;
+
+        this._startNavigationButton.visible =
+            route.turnPoints?.length > 0 &&
+            transportation !== RouteQuery.Transportation.TRANSIT;
     }
 
     focusStartEntry() {
@@ -134,6 +173,7 @@ export class RouteView extends Gtk.Box {
             this._linkButtonStack.visible_child_name = 'transit';
             this._transitOptionsPanel.reset();
             this._transitRevealer.reveal_child = true;
+            this._startNavigationButton.visible = false;
         } else {
             Application.routingDelegator.useTransit = false;
             this._linkButtonStack.visible_child_name = 'turnByTurn';
@@ -152,6 +192,7 @@ export class RouteView extends Gtk.Box {
 
         this._query.connect('point-removed', (obj, point, index) => {
             let row = this._entryList.get_row_at_index(index);
+            this._setResultsBelow(row.child, false);
             this._entryList.remove(row);
             this._numRouteEntries--;
         });
@@ -203,6 +244,29 @@ export class RouteView extends Gtk.Box {
         }
 
         this._initRouteDragAndDrop(routeEntry);
+        this._setResultsBelow(routeEntry, this._resultsBelow);
+    }
+
+    // show the results of a search below the entries instead of in a popover
+    set resultsBelow(value) {
+        this._resultsBelow = value;
+        for (const row of this._entryList)
+            this._setResultsBelow(row.child, value);
+    }
+
+    _setResultsBelow(routeEntry, below) {
+        if (!!routeEntry.results === below)
+            return;
+
+        if (below) {
+            routeEntry.results = new RouteResults({ stack: this._detailsStack,
+                                                    details: this._details });
+            routeEntry.entry.popover.sheet = routeEntry.results;
+        } else {
+            routeEntry.entry.popover.sheet = null;
+            routeEntry.results.remove();
+            routeEntry.results = null;
+        }
     }
 
     _onRouteEntrySelectedPlace(entry) {
@@ -249,6 +313,7 @@ export class RouteView extends Gtk.Box {
 
         route.connect('reset', () => {
             this._clearInstructions();
+            this._startNavigationButton.visible = false;
 
             let length = 0;
 
@@ -289,6 +354,7 @@ export class RouteView extends Gtk.Box {
 
         this._query.connect('cancel', () => {
            this._clearInstructions();
+           this._startNavigationButton.visible = false;
         });
 
         this._query.connect('notify', () => {
@@ -340,6 +406,7 @@ export class RouteView extends Gtk.Box {
             /* Translators: %s is a time expression with the format "%f h" or "%f min" */
             this._timeInfo.label = _("Estimated time: %s").format(Utils.prettyTime(route.time));
             this._distanceInfo.label = Utils.prettyDistance(route.distance);
+            this._updateNavigationButton();
         });
 
         this._instructionList.connect('row-selected', (listbox, row) => {
@@ -587,7 +654,9 @@ export class RouteView extends Gtk.Box {
 
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/route-view.ui',
-    InternalChildren: [ 'distanceInfo',
+    InternalChildren: [ 'details',
+                        'detailsStack',
+                        'distanceInfo',
                         'entryList',
                         'instructionList',
                         'instructionWindow',

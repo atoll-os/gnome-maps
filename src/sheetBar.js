@@ -60,12 +60,22 @@ export class SheetBar extends Gtk.Box {
         this._updatePlace();
     }
 
-    showRoute(duration, details) {
+    showRoute(duration, details, canNavigate = false) {
         this._disconnectPlaceView();
-        this._buttons.child = null;
-        this._buttons.visible = false;
+        this._buttons.child = canNavigate ? this._createStartButton() : null;
+        this._buttons.visible = canNavigate;
         this._closeButton.tooltip_text = _("Clear Current Route");
         this._setLabels(duration, details);
+    }
+
+    _createStartButton() {
+        const button = new Gtk.Button({ label: _("Start Navigation"),
+                                        action_name: 'win.toggle-navigation' });
+
+        ['pill', 'touch-target', 'suggested-action'].forEach(
+            name => button.add_css_class(name));
+
+        return button;
     }
 
     _disconnectPlaceView() {

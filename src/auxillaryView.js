@@ -41,6 +41,10 @@ export class AuxillaryView extends Gtk.Grid {
         return this._placeBin.child;
     }
 
+    get routeView() {
+        return this._routeView;
+    }
+
     focusStartEntry() {
         this._routeView.focusStartEntry();
     }

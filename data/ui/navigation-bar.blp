@@ -1,0 +1,90 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $Gjs_NavigationBar: Box {
+  visible: false;
+
+  styles [
+    "navigation-bar",
+  ]
+
+  Adw.Clamp {
+    hexpand: true;
+    maximum-size: 600;
+
+    Box {
+      spacing: 12;
+
+      Box {
+        orientation: vertical;
+        valign: center;
+        hexpand: true;
+
+        Box {
+          spacing: 6;
+
+          Label {
+            // Translators: followed by the time of arrival, e.g. "18:42"
+            label: _("Arrival");
+            valign: baseline_fill;
+            ellipsize: end;
+
+            styles [
+              "dimmed",
+            ]
+          }
+
+          Label arrival {
+            valign: baseline_fill;
+
+            styles [
+              "title-2",
+              "numeric",
+            ]
+          }
+        }
+
+        Box {
+          spacing: 12;
+
+          Label remainingTime {
+            styles [
+              "heading",
+            ]
+          }
+
+          Label remainingDistance {
+            ellipsize: end;
+          }
+        }
+      }
+
+      ToggleButton speechButton {
+        visible: false;
+        tooltip-text: _("Speak Instructions");
+        action-name: "win.speak-instructions";
+        valign: center;
+
+        styles [
+          "circular",
+          "flat",
+          "touch-target",
+        ]
+      }
+
+      Button {
+        // Translators: ends the navigation
+        label: _("End");
+        tooltip-text: _("Stop Navigation");
+        action-name: "win.toggle-navigation";
+        valign: center;
+
+        styles [
+          "pill",
+          "touch-target",
+          "destructive-action",
+        ]
+      }
+    }
+  }
+}

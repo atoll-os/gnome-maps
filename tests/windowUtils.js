@@ -62,6 +62,8 @@ application.register(null);
 Application.downloads.getFile = () => new Promise(() => {});
 Application.downloads.processQueue = () => {};
 Application.settings.set('last-viewed-location', [LATITUDE, LONGITUDE]);
+// not a sound from the tests
+Application.settings.set('speak-instructions', false);
 Application.settings.set('zoom-level', 15);
 Application.settings.set('window-size', SIZE);
 application.activate();
@@ -80,8 +82,8 @@ export function wait(ms) {
     }));
 }
 
-export async function until(what, condition) {
-    for (let i = 0; i < 60; i++) {
+export async function until(what, condition, tries = 60) {
+    for (let i = 0; i < tries; i++) {
         if (condition())
             return;
         await wait(30);
@@ -193,7 +195,52 @@ export function showRoute() {
     });
 }
 
+// a place reported by the location service
+export function drive(latitude, longitude, accuracy = 5) {
+    Application.geoclue._updateLocation(new Location({ latitude, longitude,
+                                                       accuracy,
+                                                       heading: -1 }));
+}
+
+/* a route to the north, to the east and to the north again, with a turn at
+ * each corner, from a start given in steps of .001 degrees
+ */
+export function navigationRoute(north = 0, east = 0) {
+    const corners = [[north, east], [4, east], [4, 8], [8, 8]];
+    const path = corners.map(([y, x]) => new Shumate.Coordinate({
+        latitude: LATITUDE + y / 1000, longitude: LONGITUDE + x / 1000 }));
+    const {START, RIGHT, LEFT, END} = TurnPoint.Type;
+    const streets = [null, 'Musterkai', 'Hafenstraße', null];
+
+    return {
+        path,
+        turnPoints: path.map((coordinate, i) => new TurnPoint({
+            coordinate, type: [START, RIGHT, LEFT, END][i],
+            distance: 400, instruction: `Schritt ${i}`, turnAngle: 0,
+            street: streets[i] })),
+        distance: 1330,
+        time: 10 * 60 * 1000,
+        bbox: new BoundingBox({ top: LATITUDE + .008, bottom: LATITUDE,
+                                left: LONGITUDE, right: LONGITUDE + .008 }),
+    };
+}
+
+export function planRoute() {
+    const query = Application.routeQuery;
+
+    // no request to the routing service
+    Application.routingDelegator._graphHopper.fetchRoute = () => {};
+    Application.geoclue.state = 1;
+    query.freeze_notify();
+    query.transportation = 0;
+    query.points[0].place = newPlace(0, 'Kai');
+    query.points[1].place = newPlace(.008, 'Museum');
+    query.thaw_notify();
+    Application.routingDelegator.route.update(navigationRoute());
+}
+
 export async function reset() {
+    Application.navigator.stop();
     window._endSearch();
     Application.routeQuery.reset();
     window.closeAuxillary();

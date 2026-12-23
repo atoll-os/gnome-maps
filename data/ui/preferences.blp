@@ -25,6 +25,15 @@ template $Gjs_PreferencesDialog: Adw.PreferencesDialog {
       }
     }
 
+    Adw.PreferencesGroup navigationGroup {
+      title: _("Navigation");
+
+      Adw.SwitchRow {
+        title: _("Speak Instructions");
+        action-name: "win.speak-instructions";
+      }
+    }
+
     Adw.PreferencesGroup {
       title: _("Measurements");
 

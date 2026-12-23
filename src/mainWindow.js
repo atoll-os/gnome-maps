@@ -37,11 +37,16 @@ import * as Geoclue from './geoclue.js';
 import * as GeocodeFactory from './geocode.js';
 import {HeaderBarLeft, HeaderBarRight} from './headerBar.js';
 import {MapView} from './mapView.js';
+import './navigationBanner.js';
+import './navigationBar.js';
+import {NavigationMode} from './navigationMode.js';
 import {PrintOperation} from './printOperation.js';
 import {SearchBar} from './searchBar.js';
 import {ShapeLayer} from './shapeLayer.js';
 import './sheetBar.js';
+import {Speech} from './speech.js';
 import * as Utils from './utils.js';
+import {RouteQuery} from './routeQuery.js';
 import {ZoomAndRotateControls} from './zoomAndRotateControls.js';
 import {PreferencesDownloads} from './preferencesDownloads.js';
 import {PreferencesDialog} from './preferences.js';
@@ -112,6 +117,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._initHeaderbar();
         this._initSignals();
         this._initSheet();
+        this._initNavigation();
         this._restoreWindowGeometry();
         this._initDND();
 
@@ -141,6 +147,111 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     showToast(message) {
         Utils.showToastInOverlay(message, this._overlay);
+    }
+
+    _toggleNavigation() {
+        const navigator = Application.navigator;
+
+        if (navigator.active) {
+            navigator.stop();
+            return;
+        }
+
+        const route = Application.routingDelegator.route;
+        const transportation = Application.routeQuery.transportation;
+
+        if (!route.turnPoints || route.turnPoints.length === 0 ||
+            !Application.routeQuery.isValid()) {
+            /* In case user presses short cut for navigation, gentle abort */
+            this.showToast(_("No route to navigate, plan a route first"));
+            return;
+        }
+
+        if (transportation === RouteQuery.Transportation.TRANSIT) {
+            /* We can only handle Pedestrian, Bike and Car */
+            this.showToast(_("Navigation is not available for transit routes"));
+            return;
+        }
+
+        Utils.debug('GeoClue check');
+        if (Application.geoclue.state !== Geoclue.State.ON) {
+            Application.geoclue.start(() => {
+                switch(Application.geoclue.state) {
+                case Geoclue.State.FAILED:
+                    Utils.debug('Failed');
+                    this.showToast(_("Failed to connect to location service"));
+                    break;
+
+                case Geoclue.State.DENIED:
+                    Utils.debug('Denied');
+                    let locationServiceToast =
+                        new Adw.Toast({ title: _("Turn on location services"),
+                                        button_label: _("Location Settings") });
+
+                    locationServiceToast.connect('button-clicked', () => {
+                        let privacyInfo =
+                            Gio.DesktopAppInfo.new('gnome-privacy-panel.desktop');
+
+                        try {
+                            let display = Gdk.Display.get_default();
+
+                            privacyInfo.launch([], display.get_app_launch_context());
+                        } catch(e) {
+                            Utils.debug('launching privacy panel failed: ' + e);
+                        }
+                    });
+
+                    this.addToast(locationServiceToast);
+                    break;
+
+                default:
+                    Utils.debug('Started');
+                    this._toggleNavigation();
+                    break;
+                }
+            });
+            return;
+        }
+        navigator.start();
+    }
+
+    _initNavigation() {
+        const navigator = Application.navigator;
+
+        this._navigationBanner.connectNavigator(navigator);
+        this._navigationBar.connectNavigator(navigator);
+        this._speech = new Speech();
+        this._speech.connectNavigator(navigator);
+        this._navigationMode = new NavigationMode({ navigator,
+                                                    mapView: this._mapView,
+                                                    window:  this });
+
+        const update = () => this._updateNavigation();
+
+        navigator.connect('started', () => {
+            this._endSearch();
+            this._bottomSheet.open = false;
+            update();
+        });
+        navigator.connect('stopped', update);
+        navigator.connect('finished', () =>
+            this.showToast(_("You have arrived at your destination")));
+        this._navigationMode.connect('notify::following', update);
+        this._centerButton.connect('clicked',
+                                   () => this._navigationMode.center());
+    }
+
+    // the navigation replaces what is below the map on a narrow window
+    _updateNavigation() {
+        const {active} = Application.navigator;
+
+        this._navigationBanner.visible = active;
+        this._navigationBar.visible = active;
+        this._searchRow.visible = !active;
+        this._actionBar.visible = !active;
+        this._centerRevealer.reveal_child = active &&
+                                            !this._navigationMode.following;
+        this._updateSheetBar();
     }
 
     addToast(toast) {
@@ -276,13 +387,17 @@ export class MainWindow extends Adw.ApplicationWindow {
                 accels: ['<Primary>D'],
                 onActivate: () => this._openRoutePlanner()
             },
+            'toggle-navigation': {
+                accels: ['<Primary>N'],
+                onActivate: () => this._toggleNavigation()
+            },
             'zoom-in': {
                 accels: ['<Primary>plus', 'KP_Add', '<Primary>KP_Add', '<Primary>equal'],
-                onActivate: () => this._mapView.zoomIn()
+                onActivate: () => this._navigationMode.zoomTo(this._mapView.zoomIn())
             },
             'zoom-out': {
                 accels: ['<Primary>minus', 'KP_Subtract', '<Primary>KP_Subtract'],
-                onActivate:  () => this._mapView.zoomOut()
+                onActivate:  () => this._navigationMode.zoomTo(this._mapView.zoomOut())
             },
             'rotate-clockwise': {
                 accels: ['<Alt>Right'],
@@ -295,6 +410,10 @@ export class MainWindow extends Adw.ApplicationWindow {
             'reset-rotation': {
                 accels: ['<Alt>Up'],
                 onActivate: () => { this._mapView.map.viewport.rotation = 0.0; }
+            },
+            'speak-instructions': {
+                paramType: 'b',
+                setting: 'speak-instructions'
             },
             'show-scale': {
                 accels: ['<Shift><Primary>S'],
@@ -469,13 +588,13 @@ export class MainWindow extends Adw.ApplicationWindow {
                                          itinerary.prettyPrintTimeInterval());
             else
                 this._sheetBar.showRoute(Utils.prettyTime(route.time),
-                                         Utils.prettyDistance(route.distance));
+                                         Utils.prettyDistance(route.distance), true);
         } else {
             reveal = false;
         }
 
         // the search is below the bar
-        if (this._searching)
+        if (this._searching || Application.navigator.active)
             reveal = false;
 
         // cover all of them, also with the lower bar of a route
@@ -682,6 +801,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._headerBar.title_widget = null;
         this._searchRow.prepend(this._searchBar);
         this._searchBar.popover.sheet = this._resultsSheet;
+        this._auxillaryView.routeView.resultsBelow = true;
         this._updateHeaderBar();
         this.lookup_action('show-map-center').enabled = true;
         this.add_css_class('narrow');
@@ -708,6 +828,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._searchBar.set_margin_start(_PLACE_ENTRY_MARGIN);
         this._searchBar.set_margin_end(_PLACE_ENTRY_MARGIN);
         this._searchBar.popover.sheet = null;
+        this._auxillaryView.routeView.resultsBelow = false;
         this._searchRow.remove(this._searchBar);
         this._headerBar.title_widget = this._searchBar;
         this._updateHeaderBar();
@@ -786,6 +907,11 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     _onGotoUserLocationActivate() {
         let message;
+
+        if (Application.navigator.active) {
+            this._navigationMode.center();
+            return;
+        }
 
         if (Application.geoclue.state === Geoclue.State.ON) {
             this._mapView.gotoUserLocation(true);
@@ -1067,6 +1193,10 @@ GObject.registerClass({
                         'bottomBars',
                         'searchRow',
                         'sheetClamp',
+                        'navigationBanner',
+                        'navigationBar',
+                        'centerRevealer',
+                        'centerButton',
                         'sidebarToolbarView',
                         'closeSidebarButton',
                         'breakpoint',

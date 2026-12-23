@@ -306,13 +306,14 @@ export class MapView extends Gtk.Overlay {
         /* if we're zoomed to a fraction close to the next higher even zoom level
          * zoom to the next higher after that to avoid just going a tiny bit
          */
+        const next = fraction < 0.7 ? Math.floor(zoom + 1) : Math.floor(zoom + 2);
+        const target = Math.min(next, maxZoom);
+
         this.map.go_to_full_with_duration(this.map.viewport.latitude,
                                           this.map.viewport.longitude,
-                                          Math.min(fraction < 0.7 ?
-                                                   Math.floor(zoom + 1) :
-                                                   Math.floor(zoom + 2),
-                                                   maxZoom),
-                                          200);
+                                          target, 200);
+
+        return target;
     }
 
     zoomOut() {
@@ -323,13 +324,14 @@ export class MapView extends Gtk.Overlay {
         /* if we're zoomed to a fraction close to the next lower even zoom level
          * zoom to the next lower after that to avoid just going a tiny bit
          */
+        const next = fraction > 0.3 ? Math.floor(zoom) : Math.floor(zoom - 1);
+        const target = Math.max(next, minZoom);
+
         this.map.go_to_full_with_duration(this.map.viewport.latitude,
                                           this.map.viewport.longitude,
-                                          Math.max(fraction > 0.3 ?
-                                                   Math.floor(zoom) :
-                                                   Math.floor(zoom - 1),
-                                                   minZoom),
-                                          200);
+                                          target, 200);
+
+        return target;
     }
 
     removePlaceMarkers() {
@@ -594,6 +596,10 @@ export class MapView extends Gtk.Overlay {
                                    (pressY - releaseY) ** 2);
 
         if (distance > SYMBOL_CLICK_MAX_DISTANCE)
+            return;
+
+        // a touch only stops following the position
+        if (Application.navigator.active)
             return;
 
         let placeType = GeocodeGlib.PlaceType.UNKNOWN;
@@ -1185,7 +1191,9 @@ export class MapView extends Gtk.Overlay {
         this.routingOpen = true;
 
         this._showDestinationTurnpoints();
-        this.gotoBBox(route.bbox);
+        // a new route during the navigation, the map follows the position
+        if (!Application.navigator.active)
+            this.gotoBBox(route.bbox);
     }
 
     _showDestinationTurnpoints() {
@@ -1365,6 +1373,9 @@ export class MapView extends Gtk.Overlay {
     }
 
     _showContextMenuAt(x, y) {
+        if (Application.navigator.active)
+            return;
+
         let viewport = this.map.viewport;
         let rect = new Gdk.Rectangle({ x: x, y: y, width: 0, height: 0 });
 

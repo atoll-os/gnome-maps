@@ -69,6 +69,11 @@
     <file>mapView.js</file>
     <file>mapWalker.js</file>
     <file>motis.js</file>
+    <file>navGeometry.js</file>
+    <file>navigationBanner.js</file>
+    <file>navigationBar.js</file>
+    <file>navigationMode.js</file>
+    <file>navigator.js</file>
     <file>offlineDataSource.js</file>
     <file>osmAccountDialog.js</file>
     <file>osmConnection.js</file>
@@ -107,6 +112,7 @@
     <file>route.js</file>
     <file>routeEntry.js</file>
     <file>routeQuery.js</file>
+    <file>routeResults.js</file>
     <file>routeView.js</file>
     <file>routingDelegator.js</file>
     <file>searchBar.js</file>
@@ -116,6 +122,7 @@
     <file>shapeLayer.js</file>
     <file>sheetBar.js</file>
     <file>shortPrintLayout.js</file>
+    <file>speech.js</file>
     <file>storedRoute.js</file>
     <file>thumbnails.js</file>
     <file>time.js</file>

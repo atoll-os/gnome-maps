@@ -1,0 +1,58 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $Gjs_NavigationBanner: Box {
+  visible: false;
+
+  styles [
+    "navigation-banner",
+  ]
+
+  Adw.Clamp {
+    hexpand: true;
+    maximum-size: 600;
+
+    Box {
+      spacing: 12;
+
+      Image direction {
+        pixel-size: 64;
+        valign: center;
+      }
+
+      Box {
+        orientation: vertical;
+        valign: center;
+        hexpand: true;
+
+        Label distance {
+          xalign: 0;
+          ellipsize: end;
+
+          styles [
+            "distance",
+            "numeric",
+          ]
+        }
+
+        Label street {
+          xalign: 0;
+          wrap: true;
+          wrap-mode: word_char;
+          ellipsize: end;
+          lines: 2;
+
+          styles [
+            "title-2",
+          ]
+        }
+
+        Label notice {
+          xalign: 0;
+          wrap: true;
+          visible: false;
+        }
+      }
+    }
+  }
+}

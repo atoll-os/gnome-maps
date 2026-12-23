@@ -77,6 +77,51 @@ const tests = {
         JsUnit.assertTrue(sheet.reveal_bottom_bar);
     },
 
+    async resultsInRoutePlanner() {
+        const {routeView} = window.auxillaryView;
+
+        window.activate_action('show-routing', null);
+        await settled();
+
+        const {entry} = routeView._entryList.get_row_at_index(1).child;
+        const {popover} = entry;
+
+        entry.grab_focus();
+        entry.setTextWithoutTriggeringSearch('Ergebnis');
+        entry.set_position(-1);
+        entry.updateResults(
+            [...Array(20).keys()].map(i => newPlace(i / 10000, `Ergebnis ${i}`)),
+            'Ergebnis', false);
+        await settled();
+        JsUnit.assertFalse('popover', popover.visible);
+        JsUnit.assertTrue('in the planner', popover._stack.get_mapped());
+        JsUnit.assertTrue(popover.isShowing);
+        JsUnit.assertTrue('focus stays', isFocused(entry));
+        // what is typed next would replace it
+        JsUnit.assertFalse('text is selected', entry.get_selection_bounds()[0]);
+        JsUnit.assertFalse('details', routeView._details.get_mapped());
+
+        const height = popover._scrolledWindow.get_height();
+
+        JsUnit.assertTrue(`room for some of them: ${height}`, height > 130);
+        // and the handle
+        JsUnit.assertTrue('at most half of the window',
+                          sheet.sheet_height <= window.get_height() / 2 + 30);
+        assertFits('results in the planner');
+
+        // the list closes first, the planner after it
+        pressKey(entry, Gdk.KEY_Escape);
+        JsUnit.assertFalse(popover.isShowing);
+        JsUnit.assertTrue('details again', routeView._details.get_mapped());
+
+        popover.popup();
+        popover.list.get_row_at_index(1).activate();
+        await settled();
+        JsUnit.assertEquals('Ergebnis 1', entry.place.name);
+        JsUnit.assertFalse(popover.isShowing);
+        JsUnit.assertTrue('planner is open', sheet.open);
+    },
+
     async categoriesInSheet() {
         const {popover} = window._searchBar;
 
