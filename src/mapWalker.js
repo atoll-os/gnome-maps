@@ -82,14 +82,18 @@ export class MapWalker extends GObject.Object {
         return zoom;
     }
 
+    _getCenter(zoom) {
+        return this._mapView.getCenterFor(this.place.location.latitude,
+                                          this.place.location.longitude,
+                                          zoom);
+    }
+
     // Zoom to the maximal zoom-level that fits the place type
     zoomToFit() {
         let zoom = this._getZoomLevel();
 
-        this._mapView.map.go_to_full_with_duration(this.place.location.latitude,
-                                     this.place.location.longitude,
-                                     zoom,
-                                     500);
+        this._mapView.map.go_to_full_with_duration(...this._getCenter(zoom),
+                                                   zoom, 500);
     }
 
     goTo(animate, linear) {
@@ -99,14 +103,11 @@ export class MapWalker extends GObject.Object {
                     this.place.location.longitude].join(' '));
 
         if (!animate) {
-            this._mapView.map.center_on(this.place.location.latitude,
-                                        this.place.location.longitude);
+            this._mapView.map.center_on(...this._getCenter(zoom));
             this._mapView.map.viewport.zoom_level = zoom;
             return;
         } else {
-            this._mapView.map.go_to_full(this.place.location.latitude,
-                                         this.place.location.longitude,
-                                         zoom);
+            this._mapView.map.go_to_full(...this._getCenter(zoom), zoom);
         }
     }
 

@@ -88,6 +88,13 @@ const SYMBOL_CLICK_MAX_DISTANCE = 10; // px
 // maximum distance to animate go-to location
 const MAX_DISTANCE_ANIMATION = 500_000; // 500 km
 
+// how long to follow a changing sheet when there are no animations
+const NO_ANIMATION_MOVE_TIMEOUT = 500; // msecs
+
+// space kept free around a place, and above it for its marker
+const VISIBLE_MARGIN = 12; // px
+const MARKER_HEIGHT = 48; // px
+
 export class MapView extends Gtk.Overlay {
 
     static MapType = {
@@ -131,6 +138,56 @@ export class MapView extends Gtk.Overlay {
         return this._mapSource;
     }
 
+    /* height of the part at the bottom of the map that something else covers,
+     * e.g. a bottom sheet. Places and routes are shown in what is left
+     */
+    get coveredHeight() {
+        return this._coveredHeight;
+    }
+
+    set coveredHeight(value) {
+        if (this._coveredHeight === value)
+            return;
+
+        const grows = value > this._coveredHeight;
+
+        this._coveredHeight = value;
+
+        if (!grows)
+            return;
+
+        /* start again if the map is on its way to somewhere, as that would
+         * now end up too low
+         */
+        if (this._goingTo)
+            this._move(this._goingTo);
+        else if (!this.routeShowing &&
+                 this._placeLayer.get_markers().length > 0)
+            this._ensureVisible(Application.application.selected_place);
+    }
+
+    /* start a move that is started again if more of the map gets covered
+     * before it ends
+     */
+    _move(start) {
+        // this ends another one that is under way, which clears _goingTo
+        start();
+        this._goingTo = start;
+
+        // there is no end to wait for without animations
+        if (!this.get_settings().gtk_enable_animations) {
+            GLib.timeout_add(null, NO_ANIMATION_MOVE_TIMEOUT, () => {
+                if (this._goingTo === start)
+                    this._goingTo = null;
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    get visibleHeight() {
+        return Math.max(this.get_height() - this._coveredHeight, 1);
+    }
+
     constructor({mainWindow, ...params}) {
         super(params);
 
@@ -139,6 +196,8 @@ export class MapView extends Gtk.Overlay {
         this._mainWindow = mainWindow;
         this._storeId = 0;
         this._storeRotationId = 0;
+        this._coveredHeight = 0;
+        this._goingTo = null;
         this.map = this._initMap();
 
         this.child = this.map;
@@ -286,6 +345,11 @@ export class MapView extends Gtk.Overlay {
         this.add_overlay(this._scale);
     }
 
+    // keep the scale above something that covers the bottom of the map
+    set scaleOffset(value) {
+        this._scale.margin_bottom = 6 + value;
+    }
+
     _setScaleUnit() {
         this._scale.unit = Utils.shouldShowImperialUnits() ?
                            Shumate.Unit.IMPERIAL : Shumate.Unit.METRIC;
@@ -304,6 +368,8 @@ export class MapView extends Gtk.Overlay {
                 map.viewport.min_zoom_level = MapMinZoom;
             }
         });
+
+        map.connect('animation-completed::go-to', () => this._goingTo = null);
 
         Application.settings.connect('changed::show-scale',
                                      this._onShowScaleChanged.bind(this));
@@ -952,7 +1018,49 @@ export class MapView extends Gtk.Overlay {
                                                         left   : bbox.left,
                                                         right  : bbox.right })
         });
-        new MapWalker(place, this).zoomToFit();
+        const walker = new MapWalker(place, this);
+
+        this._move(() => walker.zoomToFit());
+    }
+
+    /**
+     * Get where the center of the map has to be to have a location in the
+     * middle of the part of the map that is not covered.
+     */
+    getCenterFor(latitude, longitude, zoomLevel) {
+        if (this._coveredHeight === 0)
+            return [latitude, longitude];
+
+        const mapSource = this._mapSource;
+        const rotation = this.map.viewport.rotation;
+        const offset = this._coveredHeight / 2;
+        const x = mapSource.get_x(zoomLevel, longitude) +
+                  offset * Math.sin(rotation);
+        const y = mapSource.get_y(zoomLevel, latitude) +
+                  offset * Math.cos(rotation);
+
+        return [mapSource.get_latitude(zoomLevel, y),
+                mapSource.get_longitude(zoomLevel, x)];
+    }
+
+    // move the map, without zooming, if a place is covered or outside of it
+    _ensureVisible(place) {
+        if (!place)
+            return;
+
+        const {latitude, longitude} = place.location;
+        const viewport = this.map.viewport;
+        const [x, y] = viewport.location_to_widget_coords(this.map,
+                                                          latitude, longitude);
+
+        if (x >= VISIBLE_MARGIN && x <= this.get_width() - VISIBLE_MARGIN &&
+            y >= MARKER_HEIGHT && y <= this.visibleHeight - VISIBLE_MARGIN)
+            return;
+
+        const zoomLevel = viewport.zoom_level;
+        const center = this.getCenterFor(latitude, longitude, zoomLevel);
+
+        this.map.go_to_full_with_duration(...center, zoomLevel, 200);
     }
 
     getZoomLevelFittingBBox(bbox) {
@@ -966,7 +1074,8 @@ export class MapView extends Gtk.Overlay {
             let minY = mapSource.get_y(zoomLevel, bbox.bottom);
             let maxX = mapSource.get_x(zoomLevel, bbox.right);
             let maxY = mapSource.get_y(zoomLevel, bbox.top);
-            let {x, y, width, height} = this.get_allocation();
+            const width = this.get_width();
+            const height = this.visibleHeight;
 
             if (minY - maxY <= height && maxX - minX <= width)
                 goodSize = true;
@@ -1043,7 +1152,12 @@ export class MapView extends Gtk.Overlay {
             const animation =
                 currentLocation.distance(placeLocation) < MAX_DISTANCE_ANIMATION;
 
-            placeMarker.goTo(animation);
+            if (animation)
+                this._move(() => placeMarker.goTo(true));
+            else
+                placeMarker.goTo(false);
+        } else {
+            this._ensureVisible(place);
         }
     }
 
