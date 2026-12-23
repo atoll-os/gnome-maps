@@ -97,6 +97,7 @@ export async function settled() {
     for (let i = 0; i < 25; i++) {
         const {latitude, longitude, zoom_level} = mapView.map.viewport;
         const now = [latitude, longitude, zoom_level, sheet.sheet_height,
+                     window._resultsSheet.sheet_height,
                      mapView.coveredHeight].join();
 
         if (now === last)
@@ -147,6 +148,25 @@ export function assertFits(comment) {
         throw new Error(`${comment}: ${minimum} px wide, ${widest(window.content)}`);
 }
 
+export function pressKey(widget, keyval) {
+    const controllers = widget.observe_controllers();
+
+    for (let i = 0; i < controllers.get_n_items(); i++) {
+        const controller = controllers.get_item(i);
+
+        if (controller instanceof Gtk.EventControllerKey)
+            controller.emit('key-pressed', keyval, 0, 0);
+    }
+}
+
+export function getTop(widget) {
+    return widget.compute_bounds(window)[1].origin.y;
+}
+
+export function isFocused(widget) {
+    return window.get_focus()?.is_ancestor(widget) ?? false;
+}
+
 export function showRoute() {
     const query = Application.routeQuery;
     const path = [0, .004, .008].map(offset => new Shumate.Coordinate({
@@ -174,6 +194,7 @@ export function showRoute() {
 }
 
 export async function reset() {
+    window._endSearch();
     Application.routeQuery.reset();
     window.closeAuxillary();
     window._onAuxillaryClosed();

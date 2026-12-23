@@ -1,0 +1,123 @@
+/* -*- Mode: JS2; indent-tabs-mode: nil; js2-basic-offset: 4 -*- */
+/* vim: set et ts=4 sw=4: */
+/*
+ * Copyright (c) 2026 Pascal Garber
+ *
+ * GNOME Maps is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by the
+ * Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * GNOME Maps is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+ * for more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with GNOME Maps; if not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Searching on a phone: the entry is at the bottom, the results are in a sheet
+
+import Gdk from 'gi://Gdk?version=4.0';
+
+const JsUnit = imports.jsUnit;
+
+globalThis.windowSize = [360, 780];
+
+const {application, assertFits, getTop, isFocused, mapView, newPlace, pressKey,
+       run, settled, sheet, showRoute, window} =
+    await import('./windowUtils.js');
+
+// results as if they came from the service
+function search() {
+    window.activate_action('find', null);
+    window._searchBar.updateResults(
+        [...Array(20).keys()].map(i => newPlace(i / 10000, `Ergebnis ${i}`)),
+        'Ergebnis', false);
+}
+
+const tests = {
+    async searchBelowTheMap() {
+        const top = getTop(window._searchBar);
+
+        JsUnit.assertTrue(`search at ${top}`, top > window.get_height() / 2);
+        JsUnit.assertTrue('main menu', window._searchRow.get_mapped());
+    },
+
+    async resultsInSheet() {
+        const {popover} = window._searchBar;
+
+        search();
+        await settled();
+        JsUnit.assertTrue('sheet', window._resultsSheet.open);
+        JsUnit.assertFalse('popover', popover.visible);
+        JsUnit.assertTrue('focus stays', isFocused(window._searchBar));
+        assertFits('results');
+
+        const share = popover.list.get_height() / mapView.get_height();
+        const above = getTop(popover._stack) - getTop(mapView);
+
+        JsUnit.assertTrue(`${share}`, share > 1);
+        JsUnit.assertTrue(`${above} px of the map are left`,
+                          above > mapView.get_height() / 4);
+
+        JsUnit.assertTrue('half of the window',
+                          window._resultsSheet.sheet_height > 300);
+        // as when the on-screen keyboard makes the window lower
+        popover.sheetHeight = 240;
+        await settled();
+        JsUnit.assertTrue('sheet got lower',
+                          window._resultsSheet.sheet_height < 270);
+
+        popover.list.get_row_at_index(1).activate();
+        await settled();
+        JsUnit.assertFalse(window._resultsSheet.open);
+        JsUnit.assertEquals('Ergebnis 1', window._sheetBar._title.label);
+        JsUnit.assertTrue(sheet.reveal_bottom_bar);
+    },
+
+    async categoriesInSheet() {
+        const {popover} = window._searchBar;
+
+        window.activate_action('browse', null);
+        await settled();
+        JsUnit.assertTrue(window._resultsSheet.open);
+        popover._poiMainCategoriesListBox.get_row_at_index(1).activate();
+        await settled();
+        JsUnit.assertTrue('still open', window._resultsSheet.open);
+        JsUnit.assertTrue(getTop(popover._stack) - getTop(mapView) >
+                          mapView.get_height() / 4);
+    },
+
+    async searchKeepsPlace() {
+        const place = newPlace();
+
+        mapView.showPlace(place);
+        await settled();
+        window._sheetBar._searchButton.emit('clicked');
+        await settled();
+        JsUnit.assertFalse('bar', sheet.reveal_bottom_bar);
+        JsUnit.assertTrue('focus', isFocused(window._searchBar));
+
+        pressKey(window._searchBar, Gdk.KEY_Escape);
+        await settled();
+        JsUnit.assertTrue('bar is back', sheet.reveal_bottom_bar);
+        JsUnit.assertEquals(place, application.selected_place);
+    },
+
+    async searchKeepsRoute() {
+        showRoute();
+        await settled();
+        window.activate_action('find', null);
+        await settled();
+        JsUnit.assertFalse('sheet', sheet.open);
+        JsUnit.assertFalse('bar', sheet.reveal_bottom_bar);
+        window._endSearch();
+        await settled();
+        JsUnit.assertTrue('route', mapView.routeShowing);
+        JsUnit.assertTrue('bar is back', sheet.reveal_bottom_bar);
+    }
+};
+
+await run(tests);
