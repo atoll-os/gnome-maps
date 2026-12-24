@@ -133,6 +133,9 @@ export class PlaceButtons extends Gtk.Box {
             },
             'edit': {
                 onActivate: () => this._onEditClicked()
+            },
+            'add-to-osm': {
+                onActivate: () => this._mapView.addToOSM(this._place)
             }
         }, null);
         this.insert_action_group('place', this._actions);
@@ -149,6 +152,8 @@ export class PlaceButtons extends Gtk.Box {
             query.filledPoints.length >= 2 &&
             query.points.length < RouteQuery.MAX_QUERY_POINTS;
         this._actions.lookup('edit').enabled = this._canEdit;
+        this._actions.lookup('add-to-osm').enabled =
+            this._place.isRawCoordinates;
     }
 
     // large buttons, the route button as wide as possible, on a narrow window

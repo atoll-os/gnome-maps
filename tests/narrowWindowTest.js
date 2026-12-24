@@ -27,10 +27,10 @@ const JsUnit = imports.jsUnit;
 
 globalThis.windowSize = [360, 780];
 
-const {Application} = await import('../src/application.js');
 const {LATITUDE, LONGITUDE, application, assertFits, assertVisible, getY, mapView,
        newPlace, pressKey, run, settled, sheet, showRoute, until, window} =
     await import('./windowUtils.js');
+const {Application} = await import('../src/application.js');
 
 function findEntry(widget) {
     for (const child of widget) {
@@ -205,6 +205,24 @@ const tests = {
         JsUnit.assertTrue(Math.abs(location.latitude - LATITUDE - .001) < 1e-4);
         JsUnit.assertTrue(sheet.reveal_bottom_bar);
         JsUnit.assertTrue(window._sheetBar._title.label.length > 0);
+    },
+
+    async placeFromLongPress() {
+        const [x, y] = [100, 200];
+        const [latitude] =
+            mapView.map.viewport.widget_coords_to_location(mapView.map, x, y);
+
+        mapView._longPressGesture.emit('pressed', x, y);
+        await settled();
+        JsUnit.assertFalse('menu', mapView._contextMenu.visible);
+        JsUnit.assertTrue(Math.abs(application.selected_place.location.latitude -
+                                   latitude) < 1e-6);
+
+        const {_actions: actions} =
+            window._sheetBar._buttons.child;
+
+        JsUnit.assertTrue(actions.lookup('add-to-osm').enabled);
+        JsUnit.assertFalse(actions.lookup('edit').enabled);
     },
 
     async placeFromContextMenu() {
