@@ -1,7 +1,7 @@
 /* -*- Mode: JS2; indent-tabs-mode: nil; js2-basic-offset: 4 -*- */
 /* vim: set et ts=4 sw=4: */
 /*
- * Copyright (c) 2026 Pascal Garber
+ * Copyright (c) 2026 The Atoll authors
  *
  * GNOME Maps is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by the
