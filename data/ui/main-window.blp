@@ -43,10 +43,11 @@ menu hamburgerMenu {
 template $Gjs_MainWindow: Adw.ApplicationWindow {
   title: _("Maps");
   width-request: 360;
-  height-request: 420;
+  height-request: 294;
 
   Adw.Breakpoint breakpoint {
-    condition ("max-width: 700sp")
+    // a phone on its side has more room beside the map than below it
+    condition ("max-width: 700sp and (max-width: 700px or min-height: 480px)")
 
     setters {
       multiLayoutView.layout-name: "narrow";
@@ -54,6 +55,11 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
       mainMenuButton.visible: false;
       sidebarHeaderBar.visible: false;
     }
+  }
+
+  // the wide layout on a phone on its side
+  Adw.Breakpoint lowBreakpoint {
+    condition ("min-width: 701px and max-height: 479px")
   }
 
   content: Adw.ToastOverlay overlay {

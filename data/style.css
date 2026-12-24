@@ -226,6 +226,26 @@ button.card.circular {
   min-height: 44px;
 }
 
+/* a phone on its side */
+.low headerbar button:not(.text-button),
+.low button.circular {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.low headerbar {
+  min-height: 50px;
+}
+
+/* beside the close button of the sidebar */
+.low .place-heading:dir(ltr) {
+  margin-right: 54px;
+}
+
+.low .place-heading:dir(rtl) {
+  margin-left: 54px;
+}
+
 /* above the bar with the place or the route, and its buttons */
 .narrow toastoverlay > toast {
   margin-bottom: 150px;

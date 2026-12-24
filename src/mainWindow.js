@@ -56,6 +56,7 @@ const _ = gettext.gettext;
 
 const _CONFIGURE_ID_TIMEOUT = 100; // msecs
 const _PLACE_ENTRY_MARGIN = 36;
+const _PLACE_ENTRY_LOW_MARGIN = 6;
 
 // space around the buttons on the map
 const _CONTROLS_MARGIN = 18;
@@ -128,6 +129,8 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         this._breakpoint.connect('apply', () => this._onBreakpointApplied());
         this._breakpoint.connect('unapply', () => this._onBreakpointUnapplied());
+        this._lowBreakpoint.connect('apply', () => this._onLowChanged(true));
+        this._lowBreakpoint.connect('unapply', () => this._onLowChanged(false));
 
         this._mapView.bind_property('routeShowing', this._printRouteButton,
                                     'visible', GObject.BindingFlags.DEFAULT);
@@ -609,6 +612,10 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         // on a narrow window, closing the place goes back to the route
         this._backButton.visible = this._hasBackTarget();
+        // a low window has the name of the place next to the close button
+        this._sidebarToolbarView.extend_content_to_top_edge =
+            this.has_css_class('low') && showing === 'placeView' &&
+            !this._backButton.visible;
 
         // the bar lies over the search and the action bar
         this._bottomBars.can_focus = !reveal;
@@ -795,6 +802,27 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.add_css_class('narrow');
     }
 
+    // a wide window as high as a phone on its side has large buttons, too
+    _onLowChanged(low) {
+        const margin = low ? _PLACE_ENTRY_LOW_MARGIN : _PLACE_ENTRY_MARGIN;
+
+        if (low)
+            this.add_css_class('low');
+        else
+            this.remove_css_class('low');
+
+        // the narrow layout has the search somewhere else
+        if (this.application.adaptive_mode)
+            return;
+
+        this._searchBar.margin_start = margin;
+        this._searchBar.margin_end = margin;
+        this._auxillaryView.routeView.scrollsAsOne = low;
+        this._headerBar.centering_policy =
+            low ? Adw.CenteringPolicy.LOOSE : Adw.CenteringPolicy.STRICT;
+        this._updateSheetBar();
+    }
+
     // without the search it is only needed for the buttons of the window
     _updateHeaderBar() {
         const layout = this.get_settings().gtk_decoration_layout ?? '';
@@ -815,7 +843,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._searchBar.set_margin_end(_PLACE_ENTRY_MARGIN);
         this._searchBar.popover.sheet = null;
         this._auxillaryView.routeView.resultsBelow = false;
-        this._auxillaryView.routeView.scrollsAsOne = false;
+        this._auxillaryView.routeView.scrollsAsOne =
+            this.has_css_class('low');
         this._searchRow.remove(this._searchBar);
         this._headerBar.title_widget = this._searchBar;
         this._updateHeaderBar();
@@ -1171,6 +1200,7 @@ GObject.registerClass({
                         'mainMenuButton',
                         'grid',
                         'actionBar',
+                        'sidebarToolbarView',
                         'overlay',
                         'mapOverlay',
                         'auxillaryViewContainer',
@@ -1185,6 +1215,7 @@ GObject.registerClass({
                         'centerButton',
                         'closeSidebarButton',
                         'breakpoint',
+                        'lowBreakpoint',
                         'licenseRevealer',
                         'printRouteButton',
                         'backButton' ]
