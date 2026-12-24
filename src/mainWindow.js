@@ -58,6 +58,9 @@ const _ = gettext.gettext;
 const _CONFIGURE_ID_TIMEOUT = 100; // msecs
 const _PLACE_ENTRY_MARGIN = 36;
 const _PLACE_ENTRY_LOW_MARGIN = 6;
+// what to do next beside the map, in sp and at most in px
+const _NAVIGATION_WIDTH = 320;
+const _NAVIGATION_MAX_WIDTH = 420;
 
 // space around the buttons on the map
 const _CONTROLS_MARGIN = 18;
@@ -244,10 +247,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     _updateNavigation() {
         const {active} = Application.navigator;
 
+        this._placeNavigation(this.has_css_class('low'));
         this._navigationBanner.visible = active;
         this._navigationBar.visible = active;
         this._searchRow.visible = !active;
         this._actionBar.visible = !active;
+        this._updateLowNavigation();
         this._centerRevealer.reveal_child = active &&
                                             !this._navigationMode.following;
         this._updateSheetBar();
@@ -494,7 +499,7 @@ export class MainWindow extends Adw.ApplicationWindow {
                 // focus routing start entry if the aux showing route planner
                 if (this._auxillaryView.stack.visible_chile_name === 'routeView')
                     this._auxillaryView.focusStartEntry();
-            } else {
+            } else if (!this._sidebarAway) {
                 this._onAuxillaryClosed();
             }
         });
@@ -827,6 +832,51 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.add_css_class('narrow');
     }
 
+    // following a route on a phone on its side
+    _isLowNavigation() {
+        return Application.navigator.active && this.has_css_class('low');
+    }
+
+    /* The planner and the search would leave a map of a few lines then. They
+     * are back at the end, or once there is more room.
+     */
+    _updateLowNavigation() {
+        const low = this._isLowNavigation();
+
+        this.splitView.enable_show_gesture = !low;
+        if (low && this.splitView.show_sidebar) {
+            this._sidebarAway = true;
+            this.splitView.show_sidebar = false;
+        } else if (!low && this._sidebarAway) {
+            if (!this.application.adaptive_mode)
+                this.splitView.show_sidebar = true;
+            this._sidebarAway = false;
+        }
+        this._updateHeaderBar();
+    }
+
+    /* what to do next is beside the map on a phone on its side, above it
+     * otherwise
+     */
+    _placeNavigation(beside) {
+        const layout = this._grid.layout_manager;
+        const banner = layout.get_layout_child(this._navigationBanner);
+        const map = layout.get_layout_child(this._resultsSheet);
+        const width = Math.min(_NAVIGATION_MAX_WIDTH, Adw.LengthUnit.to_px(
+            Adw.LengthUnit.SP, _NAVIGATION_WIDTH, this.get_settings()));
+
+        banner.row_span = beside ? 3 : 1;
+        map.column = beside ? 1 : 0;
+        map.row = beside ? 0 : 1;
+        map.row_span = beside ? 4 : 1;
+        for (const widget of [this._navigationBanner, this._navigationBar]) {
+            widget.hexpand = !beside;
+            widget.width_request = beside ? width : -1;
+            widget.clamp.unit = beside ? Adw.LengthUnit.PX : Adw.LengthUnit.SP;
+            widget.clamp.maximum_size = beside ? width - 24 : 600;
+        }
+    }
+
     // a wide window as high as a phone on its side has large buttons, too
     _onLowChanged(low) {
         const margin = low ? _PLACE_ENTRY_LOW_MARGIN : _PLACE_ENTRY_MARGIN;
@@ -835,6 +885,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             this.add_css_class('low');
         else
             this.remove_css_class('low');
+        this._updateNavigation();
 
         // the narrow layout has the search somewhere else
         if (this.application.adaptive_mode)
@@ -852,15 +903,18 @@ export class MainWindow extends Adw.ApplicationWindow {
     _updateHeaderBar() {
         const layout = this.get_settings().gtk_decoration_layout ?? '';
 
-        this._headerBar.visible = !this.application.adaptive_mode ||
+        this._headerBar.visible = (!this.application.adaptive_mode &&
+                                   !this._isLowNavigation()) ||
                                   /close|minimize|maximize/.test(layout);
     }
 
     _onBreakpointUnapplied() {
         this._endSearch();
         this.application.adaptive_mode = false;
+        // the bar of the route is away while navigating
         this.splitView.show_sidebar = this._bottomSheet.open ||
-                                      this._bottomSheet.reveal_bottom_bar;
+                                      this._bottomSheet.reveal_bottom_bar ||
+                                      Application.navigator.active;
         this._updateSheetBar();
         this._headerBarLeft.show();
         this._headerBarRight.show();
@@ -872,7 +926,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             this.has_css_class('low');
         this._searchRow.remove(this._searchBar);
         this._headerBar.title_widget = this._searchBar;
-        this._updateHeaderBar();
+        this._updateNavigation();
         this.lookup_action('show-map-center').enabled = false;
         this.remove_css_class('narrow');
     }

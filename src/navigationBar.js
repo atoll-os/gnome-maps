@@ -70,6 +70,7 @@ export class NavigationBar extends Gtk.Box {
 
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/navigation-bar.ui',
+    Children: [ 'clamp' ],
     InternalChildren: [ 'arrival', 'remainingTime', 'remainingDistance',
                         'speechButton' ]
 }, NavigationBar);

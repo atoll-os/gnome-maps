@@ -6,8 +6,8 @@ const JsUnit = imports.jsUnit;
 
 globalThis.windowSize = [780, 360];
 
-const {application, mapView, newPlace, run, settled, showRoute, window} =
-    await import('./windowUtils.js');
+const {application, LATITUDE, LONGITUDE, drive, mapView, newPlace, planRoute, run,
+       settled, showRoute, window} = await import('./windowUtils.js');
 
 // a phone has no buttons for the window
 window.get_settings().gtk_decoration_layout = ':';
@@ -52,6 +52,39 @@ const tests = {
         }
     },
 
+    // the planner and the search left a map of 420×140
+    async mapWhileNavigating() {
+        planRoute();
+        drive(LATITUDE, LONGITUDE);
+        window.closeAuxillary();
+        window.splitView.show_sidebar = true;
+        await settled();
+        window.activate_action('toggle-navigation', null);
+        // a line that is longer than the space for it
+        window._navigationBanner._showNotice('Neben der Route, '.repeat(5));
+        await settled();
+
+        const {origin, size} = mapView.compute_bounds(window)[1];
+
+        JsUnit.assertTrue(`${size.width}×${size.height}`,
+                          size.width >= 430 && size.height >= 350);
+        JsUnit.assertTrue(`beside: ${origin.x}`, origin.x >= 320);
+        for (const widget of [window._navigationBanner, window._navigationBar]) {
+            const bounds = widget.compute_bounds(window)[1];
+
+            JsUnit.assertTrue('on the screen',
+                              bounds.origin.y + bounds.size.height <= 360 &&
+                              bounds.origin.x + bounds.size.width <= origin.x + 1);
+        }
+
+        window.activate_action('toggle-navigation', null);
+        await settled();
+        JsUnit.assertTrue('planner', window.splitView.show_sidebar);
+        JsUnit.assertTrue('search', window._headerBar.visible);
+        JsUnit.assertTrue('route', mapView.routeShowing);
+        JsUnit.assertFalse('banner', window._navigationBanner.visible);
+    },
+
     async buttonsForFingers() {
         await settled();
         for (const button of [window._mainMenuButton,
@@ -61,6 +94,22 @@ const tests = {
 
             JsUnit.assertTrue(`${width}×${height}`, width >= 44 && height >= 44);
         }
+
+        const rows = [];
+        const find = widget => {
+            for (const child of widget) {
+                if (child.css_name === 'modelbutton' && child.get_mapped())
+                    rows.push(child.get_height());
+                find(child);
+            }
+        };
+
+        window._mainMenuButton.popup();
+        await settled();
+        find(window._mainMenuButton.popover);
+        window._mainMenuButton.popdown();
+        JsUnit.assertTrue(`rows: ${rows}`,
+                          rows.length > 0 && Math.min(...rows) >= 44);
     }
 };
 
