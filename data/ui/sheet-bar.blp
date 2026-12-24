@@ -8,19 +8,7 @@ template $Gjs_SheetBar: Box {
   margin-end: 12;
   margin-bottom: 12;
 
-  Button handleButton {
-    halign: center;
-
-    child: Box {
-      halign: center;
-      valign: center;
-    };
-
-    styles [
-      "flat",
-      "sheet-bar-handle",
-    ]
-  }
+  $Gjs_SheetHandle handle {}
 
   Box {
     spacing: 6;

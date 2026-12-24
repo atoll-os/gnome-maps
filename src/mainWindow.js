@@ -65,7 +65,9 @@ const _NAVIGATION_MAX_WIDTH = 420;
 // space around the buttons on the map
 const _CONTROLS_MARGIN = 18;
 
-// the results of a search take at most this part of the window
+/* the results of a search take this part of the window at half height, also
+ * above an on-screen keyboard
+ */
 const _RESULTS_FRACTION = 0.5;
 
 export class MainWindow extends Adw.ApplicationWindow {
@@ -547,6 +549,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._sheetBar.connect('search', () => this._onFindActivate());
         this._sheetBar.connect('back', () => this._onBackButtonClicked());
         this._sheetBar.sheet = this._bottomSheet;
+        this._resultsHandle.sheet = this._resultsSheet;
         this._auxillaryView.stack.connect('notify::visible-child-name',
                                           () => this._updateSheetBar());
         this._mapView.connect('notify::routeShowing',
@@ -558,7 +561,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             const surface = this.get_surface();
             // follows the on-screen keyboard, too
             const update = () => {
-                this._searchBar.popover.sheetHeight =
+                this._resultsSheet.half_limit =
                     surface.height * _RESULTS_FRACTION;
             };
 
@@ -1297,6 +1300,7 @@ GObject.registerClass({
                         'bottomSheet',
                         'sheetBar',
                         'resultsSheet',
+                        'resultsHandle',
                         'bottomBars',
                         'searchRow',
                         'navigationBanner',

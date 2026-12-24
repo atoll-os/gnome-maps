@@ -47,7 +47,7 @@ function findEntry(widget) {
 function findSmall(widget, small) {
     for (const child of widget) {
         // the title below the handle does the same
-        if (child.has_css_class('sheet-bar-handle'))
+        if (child.has_css_class('sheet-handle'))
             continue;
         if (child instanceof Gtk.Button && child.get_mapped()) {
             const {width, height} = child.compute_bounds(window)[1].size;

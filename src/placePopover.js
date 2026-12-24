@@ -44,7 +44,6 @@ export class PlacePopover extends SearchPopover {
         super(params);
 
         this._sheet = null;
-        this._sheetHeight = 0;
         this._maxChars = maxChars;
 
         this.list.connect('row-activated', (list, row) => {
@@ -264,8 +263,8 @@ export class PlacePopover extends SearchPopover {
 
     // the lists scroll instead of getting higher than the map
     _limitHeight() {
-        const height = this._sheet ? this._sheetHeight :
-                                     this._entry?.mapView?.get_height();
+        // a sheet has a height of its own
+        const height = this._sheet ? -1 : this._entry?.mapView?.get_height();
 
         if (!height)
             return;
@@ -278,13 +277,7 @@ export class PlacePopover extends SearchPopover {
         }
     }
 
-    // how high the lists in the sheet get at most
-    set sheetHeight(height) {
-        this._sheetHeight = height;
-        this._limitHeight();
-    }
-
-    /* show the content in this bottom sheet, or in the popover if it is null.
+    /* show the content as the body of this sheet, or in the popover if it is null.
      * The sheet is used just like the popover: the entry keeps the focus
      */
     set sheet(sheet) {
@@ -294,7 +287,7 @@ export class PlacePopover extends SearchPopover {
         this.popdown();
 
         if (this._sheet)
-            this._sheet.sheet = null;
+            this._sheet.body = null;
         else
             this.child = null;
 
@@ -302,7 +295,7 @@ export class PlacePopover extends SearchPopover {
         this._limitHeight();
 
         if (sheet)
-            sheet.sheet = this._stack;
+            sheet.body = this._stack;
         else
             this.child = this._stack;
     }

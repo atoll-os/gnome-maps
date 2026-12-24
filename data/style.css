@@ -138,20 +138,20 @@ button.card.circular {
 }
 
 /* the button is larger than what is seen of it */
-.sheet-bar-handle {
+.sheet-handle {
   min-width: 108px;
   min-height: 24px;
   padding: 0;
 }
 
-.sheet-bar-handle > box {
+.sheet-handle > box {
   min-width: 54px;
   min-height: 6px;
   border-radius: 3px;
   background-color: alpha(currentColor, .25);
 }
 
-.sheet-bar-handle:hover > box {
+.sheet-handle:hover > box {
   background-color: alpha(currentColor, .4);
 }
 
@@ -277,11 +277,6 @@ button.card.circular {
 
 .search-row + actionbar > revealer > box {
   box-shadow: none;
-}
-
-/* below the handle */
-.search-results .maps-stack {
-  padding-top: 24px;
 }
 
 .search-results list,
