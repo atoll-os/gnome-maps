@@ -3280,6 +3280,22 @@ msgstr "Sie haben Ihr Ziel erreicht"
 #~ msgid "Route search by OpenTripPlanner"
 #~ msgstr "Routenplanung von OpenTripPlanner"
 
+#: src/placePopover.js
+msgid "Recent"
+msgstr "Zuletzt angesehen"
+
+#: src/sheetBar.js
+msgid "Show Details"
+msgstr "Details anzeigen"
+
+#: src/sheetBar.js
+msgid "Show in Full Height"
+msgstr "In voller Höhe anzeigen"
+
+#: src/sheetBar.js
+msgid "Hide Details"
+msgstr "Details ausblenden"
+
 #~ msgid "Add destination"
 #~ msgstr "Ziel hinzufügen"
 
