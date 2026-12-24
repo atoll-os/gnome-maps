@@ -29,10 +29,19 @@ to go upstream; offering one there is done by hand, not by an agent.
 | speech: Make it optional | Atoll | no | carried |
 | Update German translation | Atoll | no | carried |
 | routeView: Show results below the entries | Atoll | no | carried |
+| mainWindow: A sheet with three heights | Atoll | no, but [priel#29](https://github.com/atoll-os/priel/issues/29) can replace it | carried |
+| mainWindow: Fit a phone on its side | Atoll | no | carried |
+| placeStore: Remember which place was viewed last | Atoll | no | carried, a fix for every width |
+| menuSheet: Show menus as sheets on a phone | Atoll | optional, 0.0.7 | carried |
+| searchBar: Suggest places before typing on a phone | Atoll | no | carried |
+| mapView: Show the place of a long press on a phone | Atoll | no | carried |
+| mainWindow: Give the map room while navigating | Atoll | no | carried |
+| Update German translation | Atoll | no | carried |
 | docs: Describe Atoll's changes | Atoll | no | only for Atoll, not upstream |
 
 What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md).
 
 `meson test` runs `tests/narrowWindowTest.js`, `tests/narrowSearchTest.js`, `tests/navigationTest.js`,
-`tests/navigatorTest.js` and `tests/wideWindowTest.js` if xvfb-run and dbus-run-session are installed. They use no
-network and make no sound.
+`tests/navigatorTest.js`, `tests/sheetTest.js`, `tests/lowWindowTest.js` and `tests/wideWindowTest.js` if xvfb-run and
+dbus-run-session are installed. They use no network and make no sound. With `MAPS_TEST_PRIEL=no` they run without
+Priel.
