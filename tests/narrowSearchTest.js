@@ -27,7 +27,7 @@ const JsUnit = imports.jsUnit;
 globalThis.windowSize = [360, 780];
 
 const {application, assertFits, getTop, isFocused, mapView, newPlace, pressKey,
-       run, settled, sheet, showRoute, window} =
+       run, settled, sheet, showRoute, wait, window} =
     await import('./windowUtils.js');
 const {Application} = await import('../src/application.js');
 
@@ -132,7 +132,11 @@ const tests = {
 
         window.activate_action('show-favorites', null);
         await settled();
+        // the entry tells late that it was emptied
+        await wait(300);
+        JsUnit.assertTrue('favorites', window._resultsSheet.open);
         JsUnit.assertEquals('Museum', names().join(' '));
+        JsUnit.assertTrue('focus', isFocused(window._resultsSheet));
         // no keyboard on the screen, there is nothing to type
         JsUnit.assertFalse(isFocused(window._searchBar));
         pressKey(window._resultsSheet, Gdk.KEY_Escape);
