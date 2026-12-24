@@ -237,6 +237,11 @@ button.card.circular {
   min-height: 50px;
 }
 
+/* room for the search with large text */
+.low headerbar button:not(.text-button) {
+  padding: 0;
+}
+
 .low popover.menu modelbutton {
   min-height: 44px;
 }

@@ -814,7 +814,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.application.adaptive_mode = true;
         // a place starts small, so that the map is what is seen first
         this._bottomSheet.open =
-            this.splitView.show_sidebar &&
+            this.splitView.show_sidebar && !Application.navigator.active &&
             this._auxillaryView.stack.visible_child_name !== 'placeView';
         this._updateSheetBar();
         this._headerBarLeft.hide();
@@ -846,10 +846,12 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.splitView.enable_show_gesture = !low;
         if (low && this.splitView.show_sidebar) {
             this._sidebarAway = true;
-            this.splitView.show_sidebar = false;
+            /* this hides it, too. It lies over the map meanwhile, there is no
+             * room for it beside what to do next
+             */
+            this.splitView.collapsed = true;
         } else if (!low && this._sidebarAway) {
-            if (!this.application.adaptive_mode)
-                this.splitView.show_sidebar = true;
+            this.splitView.collapsed = false;
             this._sidebarAway = false;
         }
         this._updateHeaderBar();
