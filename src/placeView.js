@@ -105,6 +105,9 @@ export class PlaceView extends Gtk.Box {
         }
 
         this.loading = true;
+        // the last ones are what the search suggests first
+        if (this.place.store)
+            Application.placeStore.getPlaceItem(this.place)?.updateViewed();
 
         this._placeDetails = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL,
                                            visible: true,

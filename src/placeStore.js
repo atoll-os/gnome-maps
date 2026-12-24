@@ -139,7 +139,8 @@ export class PlaceStore extends GObject.Object {
                 } else {
                     this._unknownPlaces.push(stored);
                 }
-                this._nextViewOrd = Math.max(this._nextViewOrd, stored.viewOrd);
+                this._nextViewOrd = Math.max(this._nextViewOrd,
+                                             (stored.viewOrd ?? 0) + 1);
             });
         } catch (e) {
             logError(e);
@@ -480,7 +481,7 @@ export class PlaceStoreItem extends GObject.Object {
     }
 
     updateViewed() {
-        this._viewOrd = this._store.nextViewOrd();
+        this._viewOrd = this._store._nextViewOrd++;
         this._store.markDirty();
     }
 
