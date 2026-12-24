@@ -30,6 +30,12 @@ menu moreMenu {
       action: "place.edit";
       hidden-when: "action-disabled";
     }
+
+    item {
+      label: _("Add to OpenStreetMap…");
+      action: "place.add-to-osm";
+      hidden-when: "action-disabled";
+    }
   }
 }
 

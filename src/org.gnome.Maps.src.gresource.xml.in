@@ -38,6 +38,7 @@
     <file>circleIconMarker.js</file>
     <file>color.js</file>
     <file>constants.js</file>
+    <file>detentSheet.js</file>
     <file>downloads.js</file>
     <file>epaf.js</file>
     <file>exportViewDialog.js</file>
@@ -68,6 +69,7 @@
     <file>mapSource.js</file>
     <file>mapView.js</file>
     <file>mapWalker.js</file>
+    <file>menuSheet.js</file>
     <file>motis.js</file>
     <file>navGeometry.js</file>
     <file>navigationBanner.js</file>

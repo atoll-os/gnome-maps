@@ -106,7 +106,9 @@ export class RouteView extends Gtk.Box {
         const route = Application.routingDelegator.route;
         const transportation = this._query.transportation;
 
+        // a narrow window has it in the bar of the sheet
         this._startNavigationButton.visible =
+            !this._resultsBelow &&
             route.turnPoints?.length > 0 &&
             transportation !== RouteQuery.Transportation.TRANSIT;
     }
@@ -247,11 +249,24 @@ export class RouteView extends Gtk.Box {
         this._setResultsBelow(routeEntry, this._resultsBelow);
     }
 
+    /* scroll all of the view, and not only the instructions, where there is
+     * little space for them
+     */
+    set scrollsAsOne(value) {
+        const policy = value ? Gtk.PolicyType.NEVER : Gtk.PolicyType.AUTOMATIC;
+
+        this._instructionWindow.vscrollbar_policy = policy;
+        this._transitWindow.vscrollbar_policy = policy;
+    }
+
     // show the results of a search below the entries instead of in a popover
     set resultsBelow(value) {
         this._resultsBelow = value;
         for (const row of this._entryList)
             this._setResultsBelow(row.child, value);
+        // the bar of the sheet has the time, the distance and the button
+        this._routeInfo.visible = !value;
+        this._updateNavigationButton();
     }
 
     _setResultsBelow(routeEntry, below) {
@@ -657,6 +672,7 @@ GObject.registerClass({
     InternalChildren: [ 'details',
                         'detailsStack',
                         'distanceInfo',
+                        'routeInfo',
                         'entryList',
                         'instructionList',
                         'instructionWindow',

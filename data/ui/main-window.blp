@@ -43,19 +43,23 @@ menu hamburgerMenu {
 template $Gjs_MainWindow: Adw.ApplicationWindow {
   title: _("Maps");
   width-request: 360;
-  height-request: 420;
+  height-request: 294;
 
   Adw.Breakpoint breakpoint {
-    condition ("max-width: 700sp")
+    // a phone on its side has more room beside the map than below it
+    condition ("max-width: 700sp and (max-width: 700px or min-height: 480px)")
 
     setters {
       multiLayoutView.layout-name: "narrow";
       bottomBars.visible: true;
       mainMenuButton.visible: false;
-      closeSidebarButton.icon-name: "window-close-symbolic";
-      closeSidebarButton.tooltip-text: _("Close");
-      sidebarHeaderBar.show-end-title-buttons: false;
+      sidebarHeaderBar.visible: false;
     }
+  }
+
+  // the wide layout on a phone on its side
+  Adw.Breakpoint lowBreakpoint {
+    condition ("min-width: 701px and max-height: 479px")
   }
 
   content: Adw.ToastOverlay overlay {
@@ -85,25 +89,17 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
       Adw.Layout {
         name: "narrow";
 
-        content: Adw.BottomSheet bottomSheet {
-          show-drag-handle: true;
-          modal: false;
-          reveal-bottom-bar: false;
-
+        content: $Gjs_DetentSheet bottomSheet {
           content: Adw.LayoutSlot {
             id: "primary";
           };
 
-          sheet: Adw.Clamp sheetClamp {
-            orientation: vertical;
-            unit: px;
+          // the same in all heights of the sheet
+          header: $Gjs_SheetBar sheetBar {};
 
-            child: Adw.LayoutSlot {
-              id: "secondary";
-            };
+          body: Adw.LayoutSlot {
+            id: "secondary";
           };
-
-          bottom-bar: $Gjs_SheetBar sheetBar {};
         };
       }
 
@@ -198,7 +194,7 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
                   "search-row",
                 ]
 
-                MenuButton {
+                MenuButton bottomMenuButton {
                   menu-model: hamburgerMenu;
                   tooltip-text: _("Main Menu");
                   primary: true;

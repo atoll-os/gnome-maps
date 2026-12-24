@@ -1,7 +1,7 @@
 /* -*- Mode: JS2; indent-tabs-mode: nil; js2-basic-offset: 4 -*- */
 /* vim: set et ts=4 sw=4: */
 /*
- * Copyright (c) 2026 Pascal Garber
+ * Copyright (c) 2026 The Atoll authors
  *
  * GNOME Maps is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by the
@@ -43,6 +43,8 @@ export const LATITUDE = 60.39;
 export const LONGITUDE = 5.32;
 
 pkg.name = 'org.gnome.Maps';
+// the menus are popovers if it is not installed
+pkg.priel = GLib.getenv('MAPS_TEST_PRIEL') !== 'no';
 // use the settings schema from GSETTINGS_SCHEMA_DIR
 pkg.moduledir = 'resource:///org/gnome/Maps';
 pkg.initGettext();
@@ -109,9 +111,9 @@ export async function settled() {
     }
 }
 
-export function newPlace(offset = 0, name = 'Hafencafé') {
+export function newPlace(offset = 0, name = 'Hafencafé', store = false) {
     return new Place({ name,
-                       store: false,
+                       store,
                        location: new Location({ latitude:  LATITUDE + offset,
                                                 longitude: LONGITUDE }) });
 }
@@ -279,7 +281,7 @@ async function runAll(tests) {
             print(`ok - ${name}`);
         } catch (e) {
             failed++;
-            print(`not ok - ${name}: ${e.message ?? e}\n${e.stack ?? ''}`);
+            print(`not ok - ${name}: ${e.comment ?? ""} ${e.message ?? e}\n${e.stack ?? ''}`);
         }
         await reset();
     }

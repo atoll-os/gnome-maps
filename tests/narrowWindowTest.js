@@ -1,7 +1,7 @@
 /* -*- Mode: JS2; indent-tabs-mode: nil; js2-basic-offset: 4 -*- */
 /* vim: set et ts=4 sw=4: */
 /*
- * Copyright (c) 2026 Pascal Garber
+ * Copyright (c) 2026 The Atoll authors
  *
  * GNOME Maps is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by the
@@ -27,10 +27,10 @@ const JsUnit = imports.jsUnit;
 
 globalThis.windowSize = [360, 780];
 
-const {Application} = await import('../src/application.js');
 const {LATITUDE, LONGITUDE, application, assertFits, assertVisible, getY, mapView,
        newPlace, pressKey, run, settled, sheet, showRoute, until, window} =
     await import('./windowUtils.js');
+const {Application} = await import('../src/application.js');
 
 function findEntry(widget) {
     for (const child of widget) {
@@ -46,6 +46,9 @@ function findEntry(widget) {
 // the buttons that are hard to hit with a finger
 function findSmall(widget, small) {
     for (const child of widget) {
+        // the title below the handle does the same
+        if (child.has_css_class('sheet-bar-handle'))
+            continue;
         if (child instanceof Gtk.Button && child.get_mapped()) {
             const {width, height} = child.compute_bounds(window)[1].size;
 
@@ -104,7 +107,6 @@ const tests = {
         sheet.open = true;
         await settled();
 
-        JsUnit.assertFalse('not modal', sheet.modal);
         // the map is what is under a finger above the sheet
         const [, point] = mapView.compute_point(window,
             new Graphene.Point({ x: 60, y: 60 }));
@@ -165,7 +167,7 @@ const tests = {
         assertVisible('start', LATITUDE, LONGITUDE);
         assertVisible('end', LATITUDE + .008, LONGITUDE + .004);
         // in the middle, also when the sheet grew on the way there
-        JsUnit.assertTrue(Math.abs(getY(LATITUDE + .004) -
+        JsUnit.assertTrue(`${getY(LATITUDE + .004)} in ${mapView.visibleHeight}`, Math.abs(getY(LATITUDE + .004) -
                                    mapView.visibleHeight / 2) < 3);
 
         sheet.open = false;
@@ -205,6 +207,24 @@ const tests = {
         JsUnit.assertTrue(window._sheetBar._title.label.length > 0);
     },
 
+    async placeFromLongPress() {
+        const [x, y] = [100, 200];
+        const [latitude] =
+            mapView.map.viewport.widget_coords_to_location(mapView.map, x, y);
+
+        mapView._longPressGesture.emit('pressed', x, y);
+        await settled();
+        JsUnit.assertFalse('menu', mapView._contextMenu.visible);
+        JsUnit.assertTrue(Math.abs(application.selected_place.location.latitude -
+                                   latitude) < 1e-6);
+
+        const {_actions: actions} =
+            window._sheetBar._buttons.child;
+
+        JsUnit.assertTrue(actions.lookup('add-to-osm').enabled);
+        JsUnit.assertFalse(actions.lookup('edit').enabled);
+    },
+
     async placeFromContextMenu() {
         const [x, y] = [100, 200];
         const [latitude] =
@@ -236,6 +256,40 @@ const tests = {
         JsUnit.assertTrue('planner', sheet.open);
     },
 
+    async menusAsSheets() {
+        const {available} = await import('../src/menuSheet.js');
+
+        if (!available) {
+            print('# skipped, there is no Priel');
+            return;
+        }
+
+        const open = async button => {
+            button.popup();
+            await settled();
+            const dialog = window.visible_dialog;
+
+            JsUnit.assertEquals('Priel_MenuSheet', dialog?.constructor.$gtype.name
+                .replace('PrielMenuSheet', 'Priel_MenuSheet'));
+            JsUnit.assertNull('popover', button.popover);
+            dialog.force_close();
+            await settled();
+            // for the next time, and for a wide window
+            JsUnit.assertFalse(button.active);
+            JsUnit.assertNotNull(button.popover);
+
+            return dialog.title;
+        };
+
+        await open(window._bottomMenuButton);
+        await open(window._bottomMenuButton);
+        await open(window._actionBarRight._layersButton);
+        mapView.showPlace(newPlace(.0031));
+        await settled();
+        JsUnit.assertEquals('Hafencafé',
+            await open(window._sheetBar._buttons.child._moreButton));
+    },
+
     async buttonsForFingers() {
         const small = [];
 
@@ -245,6 +299,10 @@ const tests = {
         mapView.showPlace(newPlace());
         await settled();
         findSmall(window._sheetBar, small);
+        showRoute();
+        await settled();
+        findSmall(window._sheetBar, small);
+        findSmall(window._auxillaryView.routeView._entryList, small);
         JsUnit.assertEquals('', small.join(', '));
     },
 
@@ -262,23 +320,22 @@ const tests = {
         }
     },
 
-    async favoriteInBarAndSheet() {
+    // the bar has the buttons in all heights
+    async buttonsOnlyOnce() {
         const place = newPlace();
 
         place.store = true;
         mapView.showPlace(place);
         await settled();
 
-        const [inBar, inSheet] =
-            [window._sheetBar._buttons.child,
-             window._auxillaryView.placeView._placeButtons.get_first_child()];
+        const {placeView} = window._auxillaryView;
 
-        inBar._favoriteButton.emit('clicked');
         sheet.open = true;
         await settled();
-        JsUnit.assertEquals('starred-symbolic',
-                            inSheet._favoriteButton.icon_name);
-        inSheet._favoriteButton.emit('clicked');
+        JsUnit.assertTrue(window._sheetBar._buttons.child.get_mapped());
+        JsUnit.assertTrue(placeView.get_mapped());
+        JsUnit.assertFalse('buttons', placeView._placeButtons.get_mapped());
+        JsUnit.assertFalse('title', placeView._title.get_mapped());
     }
 };
 

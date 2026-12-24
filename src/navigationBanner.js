@@ -86,5 +86,6 @@ export class NavigationBanner extends Gtk.Box {
 
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/navigation-banner.ui',
+    Children: [ 'clamp' ],
     InternalChildren: [ 'direction', 'distance', 'street', 'notice' ]
 }, NavigationBanner);

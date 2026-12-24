@@ -26,8 +26,10 @@ import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {Application} from './application.js';
+import {setMenuSheet} from './menuSheet.js';
 import {OSMAccountDialog} from './osmAccountDialog.js';
 import {OSMEditDialog} from './osmEditDialog.js';
+import {PlaceFormatter} from './placeFormatter.js';
 import {PlaceStore} from './placeStore.js';
 import {RouteQuery} from './routeQuery.js';
 import {SendToDialog} from './sendToDialog.js';
@@ -131,10 +133,16 @@ export class PlaceButtons extends Gtk.Box {
             },
             'edit': {
                 onActivate: () => this._onEditClicked()
+            },
+            'add-to-osm': {
+                onActivate: () => this._mapView.addToOSM(this._place)
             }
         }, null);
         this.insert_action_group('place', this._actions);
-        this._moreButton.set_create_popup_func(() => this._updateMenu());
+        setMenuSheet(this._moreButton, {
+            getTitle: () => new PlaceFormatter(this._place).title,
+            update: () => this._updateMenu(),
+            groups: { place: this._actions } });
     }
 
     _updateMenu() {
@@ -144,6 +152,8 @@ export class PlaceButtons extends Gtk.Box {
             query.filledPoints.length >= 2 &&
             query.points.length < RouteQuery.MAX_QUERY_POINTS;
         this._actions.lookup('edit').enabled = this._canEdit;
+        this._actions.lookup('add-to-osm').enabled =
+            this._place.isRawCoordinates;
     }
 
     // large buttons, the route button as wide as possible, on a narrow window

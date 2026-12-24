@@ -18,4 +18,14 @@ template $Gjs_HeaderBarRight: Box {
     tooltip-text: _("Starred Places");
     icon-name: "starred-symbolic";
   }
+
+  // the favorites in the sheet of the search
+  Button favoritesSheetButton {
+    visible: false;
+    valign: center;
+    action-name: "win.show-favorites";
+    // Translators: This is a tooltip
+    tooltip-text: _("Starred Places");
+    icon-name: "starred-symbolic";
+  }
 }

@@ -1,7 +1,7 @@
 # Maps on a phone
 
-What Atoll changes in GNOME Maps 51 and why. Seen in a Debian sid container at 360x780 logical pixels, with stored
-tiles of a public place (the harbour of Bergen) and an invented route. Not yet tested on a phone.
+What Atoll changes in GNOME Maps 51 and why. Seen in a Debian sid container at 360x780 and 780x360 logical pixels,
+with stored tiles of a public place (the harbour of Bergen) and an invented route. Not yet tested on a phone.
 
 ## What gets in the way
 
@@ -15,30 +15,49 @@ tiles of a public place (the harbour of Bergen) and an invented route. Not yet t
 | choose a point that is not a place | only a long press, and no way to look at it first |
 | route to a second point without a name | leads to the first one again, see below |
 | use it with large text | the window gets up to 449 px wide |
+| turn it on its side | the window is at least 420 px high, the buttons on the map are below the edge |
 
 ## What changes
 
 | Change | With | Second way |
 | --- | --- | --- |
-| A place opens as a bar at the bottom: name, type, Route, share, favourite, edit | `AdwBottomSheet` | - |
-| Drag the bar up for the details; at most half of the window | `AdwBottomSheet` | tap, Enter |
-| Drag the sheet down: the bar stays, the place too | `AdwBottomSheet` | close button (dismisses the place) |
+| A place opens as a bar at the bottom: name, type, Route, share, favourite, More | `DetentSheet` | - |
+| Three heights: the bar, half of the window, as much as it needs up to the whole window; the bar stays the same in all of them | `DetentSheet` | tap or press the handle, Up and Down on it |
+| The sheet follows the finger; its content scrolls once the sheet cannot grow anymore | `DetentSheet` | - |
+| Closing the details keeps the bar and the place | `DetentSheet` | Escape |
 | Dismiss the place or the route | close button in the bar | Escape |
-| The map stays bright and usable, its buttons and scale move with the sheet | `modal: false` | - |
+| The map stays bright and usable up to half of the window, its buttons and scale move with the sheet | not modal | - |
 | Place and route are shown in the part of the map that is not covered | `MapView.coveredHeight` | - |
 | Search entry, main menu and the other buttons at the bottom; the top bar only if the window has buttons | libadwaita | Ctrl+F |
 | Results and categories in a sheet above the entry, at most half of the window | `AdwBottomSheet` | tap on the map, Escape |
 | Search while a place or a route is shown; it comes back when nothing is chosen | button in the bar | Ctrl+F |
-| Long press: "Show Place Here" | context menu | main menu "Show Place at Map Center", Menu key, Shift+F10 |
-| Route from or to a place, as a stop, copy its location, edit it | menu in the bar | long press on the map |
+| Before the first letter: favourites, the places viewed last, categories nearby; the star shows only the favourites | the same sheet | - |
+| Long press: shows the place there, its bar has the rest | - | main menu "Show Place at Map Center", Menu key, Shift+F10 |
+| Route from or to a place, as a stop, copy its location, edit or add it | menu in the bar | Menu key |
+| Main menu, layers and the menu of a place are sheets | `PrielMenuSheet` | popovers without Priel |
 | On the map only location, zoom in, zoom out (north when it is rotated), 44 px | - | - |
 | Messages appear above the bar | CSS | - |
-
 | Results in the route planner below its entries, in the same sheet | `RouteResults` | Escape |
 
 Zoom stays on the map: pinching needs the second hand.
 
 A wide window keeps the sidebar as it is.
+
+On its side (up to 479 px high) a phone has the sidebar beside the map, with buttons of 44 px and a planner that
+scrolls as a whole. While navigating, what to do next is beside the map; the sidebar and the search are away until the
+end.
+
+## The sheet
+
+`AdwBottomSheet` is closed or open, and Priel 0.0.7 has no sheet that stays beside usable content at several heights
+([priel#29](https://github.com/atoll-os/priel/issues/29)). `src/detentSheet.js` fills the gap. It knows nothing about
+Maps and has the property names of `AdwBottomSheet` where they mean the same, so that it can go once there is one in
+the toolkit.
+
+## Priel
+
+Optional: meson option `priel` (`auto`), `priel-0 >= 0.0.7`, loaded at run time by `src/menuSheet.js` only. A build
+without it has everything but the menus as sheets.
 
 ## Navigation
 
@@ -58,17 +77,22 @@ what is needed: the node of each turn, its kind, the text and the street.
 | The screen stays on from the start to the end or the arrival, not longer | |
 | Speech is optional: meson option `speech`, espeak-ng at run time, a setting and a button | nothing depends on it |
 
+Compared again with !651 at 52870ca3 (24 December 2026): it did not change since, and there is nothing in it to take
+over that is not here already.
+
 Atoll has speech recognition, but no service that speaks. As soon as there is one, only `src/speech.js` changes.
 
-## A fix for every width
+## Fixes for every width
 
 Places without an OSM object had all the same ID in the place store. After a route to one point on the map, "Directions"
 at another point used the first one. The ID is now the location.
+
+The store never wrote down which place was viewed last, as it called a function that does not exist.
 
 ## Limits
 
 - North stays at the top during the navigation.
 - GraphHopper's answer has no lanes, no speed limits and no traffic, and no short texts to speak.
 - espeak-ng is easy to understand but sounds like a machine.
-- The sheet has two heights, bar and open. A third one that follows the finger needs a sheet with detents.
-- The height of the sheet is measured by the app, as `AdwBottomSheet` only tells the one during the animation.
+- The results of the search are still in an `AdwBottomSheet` with one height.
+- At 150 % text on its side the search entry shows only the start of its hint.

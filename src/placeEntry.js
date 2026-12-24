@@ -161,7 +161,7 @@ export class PlaceEntry extends Gtk.Entry {
             return;
 
         // don't trigger a search when setting explicit text (such as reordering points)
-        if (this.text === this._setText)
+        if (this.text && this.text === this._setText)
             return;
 
         /* start search if more than the threshold number of characters have
@@ -178,12 +178,16 @@ export class PlaceEntry extends Gtk.Entry {
              * the user starts typing to do a free-text search
              */
             if (!this._popover.isShowingPoiBrowser)
-                this._popover.popdown();
+                this._onSearchCleared();
 
             if (this.text.length === 0)
                 this.place = null;
             this._previousSearch = null;
         }
+    }
+
+    _onSearchCleared() {
+        this._popover.popdown();
     }
 
     _handleSearchInput() {

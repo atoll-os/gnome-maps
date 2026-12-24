@@ -3,17 +3,21 @@ using Adw 1;
 
 template $Gjs_SheetBar: Box {
   orientation: vertical;
-  spacing: 12;
+  spacing: 6;
   margin-start: 12;
   margin-end: 12;
-  margin-top: 6;
   margin-bottom: 12;
 
-  Box {
+  Button handleButton {
     halign: center;
-    accessible-role: presentation;
+
+    child: Box {
+      halign: center;
+      valign: center;
+    };
 
     styles [
+      "flat",
       "sheet-bar-handle",
     ]
   }
@@ -22,7 +26,20 @@ template $Gjs_SheetBar: Box {
     spacing: 6;
     vexpand: true;
 
-    Box {
+    Button backButton {
+      visible: false;
+      valign: center;
+      // Translators: This is a tooltip
+      tooltip-text: _("View Place Information");
+      icon-name: "go-previous-symbolic";
+
+      styles [
+        "circular",
+        "touch-target",
+      ]
+    }
+
+    Box titles {
       orientation: vertical;
       hexpand: true;
       valign: center;
@@ -30,7 +47,10 @@ template $Gjs_SheetBar: Box {
 
       Label title {
         xalign: 0;
+        wrap: true;
+        wrap-mode: word_char;
         ellipsize: end;
+        lines: 2;
 
         styles [
           "title-3",
@@ -71,5 +91,6 @@ template $Gjs_SheetBar: Box {
 
   Adw.Bin buttons {
     visible: false;
+    margin-top: 6;
   }
 }

@@ -43,6 +43,7 @@ src/favoriteListRow.js
 src/geoclue.js
 src/geoJSONSource.js
 src/graphHopper.js
+src/headerBar.js
 src/layersPopover.js
 src/mainWindow.js
 src/mapView.js
@@ -58,6 +59,7 @@ src/photonUtils.js
 src/placeEntry.js
 src/placeFormatter.js
 src/placeListRow.js
+src/placePopover.js
 src/placeView.js
 src/place.js
 src/poiCategories.js

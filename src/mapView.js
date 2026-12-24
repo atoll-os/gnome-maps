@@ -153,15 +153,12 @@ export class MapView extends Gtk.Overlay {
 
         this._coveredHeight = value;
 
-        if (!grows)
-            return;
-
         /* start again if the map is on its way to somewhere, as that would
-         * now end up too low
+         * now not end up in the middle
          */
         if (this._goingTo)
             this._move(this._goingTo);
-        else if (!this.routeShowing &&
+        else if (grows && !this.routeShowing &&
                  this._placeLayer.get_markers().length > 0)
             this._ensureVisible(Application.application.selected_place);
     }
@@ -1368,7 +1365,16 @@ export class MapView extends Gtk.Overlay {
     }
 
     _onLongPressGesturePressed(gesture, x, y) {
-        this._showContextMenuAt(x, y);
+        /* on a narrow window the bar of the place has all of the menu, with
+         * buttons that are easier to hit
+         */
+        if (Application.application.adaptive_mode) {
+            if (!Application.navigator.active)
+                this._showPlaceAt(...this.map.viewport.widget_coords_to_location(
+                    this, x, y));
+        } else {
+            this._showContextMenuAt(x, y);
+        }
         gesture.set_state(Gtk.EventSequenceState.CLAIMED);
     }
 
@@ -1461,6 +1467,12 @@ export class MapView extends Gtk.Overlay {
         let uri = location.to_uri(GeocodeGlib.LocationURIScheme.GEO);
 
         clipboard.set(uri);
+    }
+
+    addToOSM({ location }) {
+        [this._latitude, this._longitude] = [location.latitude,
+                                             location.longitude];
+        this._onAddOSMLocationActivated();
     }
 
     _onAddOSMLocationActivated() {

@@ -49,6 +49,11 @@ export class AuxillaryView extends Gtk.Grid {
         this._routeView.focusStartEntry();
     }
 
+    // the planner keeps where it was scrolled to while it was away
+    scrollToStart() {
+        this._routeBin.vadjustment.value = 0;
+    }
+
     unparentSearchPopovers() {
         this._routeView.unparentSearchPopovers();
     }

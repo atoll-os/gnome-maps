@@ -80,6 +80,7 @@ export class PlaceView extends Gtk.Box {
         super(params);
 
         this._place = place;
+        this._hasSource = false;
 
         let placeButtons = new PlaceButtons({ place: this._place,
                                               mapView: mapView });
@@ -104,6 +105,9 @@ export class PlaceView extends Gtk.Box {
         }
 
         this.loading = true;
+        // the last ones are what the search suggests first
+        if (this.place.store)
+            Application.placeStore.getPlaceItem(this.place)?.updateViewed();
 
         this._placeDetails = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL,
                                            visible: true,
@@ -155,14 +159,20 @@ export class PlaceView extends Gtk.Box {
         });
     }
 
-    // leave space for the handle and the close button of the bottom sheet
+    // the bottom sheet has the title and the buttons in its bar
     _initAdaptive() {
         const application = Application.application;
         const update = () => {
             const adaptive = application.adaptive_mode;
+            const {isCurrentLocation} = this.place;
 
-            this._titleBox.margin_top = adaptive ? 30 : 12;
-            this._heading.margin_end = adaptive ? 54 : 0;
+            this._titleRow.visible = !adaptive;
+            this._placeButtons.visible = !adaptive && !isCurrentLocation;
+            this._titleBox.margin_top = adaptive ? 0 : 12;
+            this._titleBox.visible =
+                !adaptive || this._addressLabel.visible ||
+                this._nativeName.visible;
+            this._sourceBox.visible = !adaptive && this._hasSource;
         };
 
         this.connect('map', () => {
@@ -171,6 +181,7 @@ export class PlaceView extends Gtk.Box {
                 application.connect('notify::adaptive-mode', update);
         });
         this.connect('unmap', () => application.disconnect(this._adaptiveId));
+        this.connect('details-changed', update);
         update();
     }
 
@@ -223,7 +234,7 @@ export class PlaceView extends Gtk.Box {
 
     // one line about the place
     get summary() {
-        if (this._sourceBox.visible)
+        if (this._hasSource)
             return this._sourceLabel.label;
 
         if (this.place.isRawCoordinates)
@@ -368,7 +379,7 @@ export class PlaceView extends Gtk.Box {
          */
         if (place.source) {
             this._sourceLabel.label = place.source;
-            this._sourceBox.visible = true;
+            this._hasSource = true;
         } else if (title && typeName && place.osmKey !== 'place') {
             if (shieldPaintables.length > 0) {
                 this._sourceIcon.get_style_context().remove_class('dimmed');
@@ -397,9 +408,9 @@ export class PlaceView extends Gtk.Box {
                 this._secondarySourceIcon.visible = false;
             }
             this._sourceLabel.label = typeName;
-            this._sourceBox.visible = true;
+            this._hasSource = true;
         } else {
-            this._sourceBox.visible = false;
+            this._hasSource = false;
         }
 
         this.emit('details-changed');
@@ -1197,7 +1208,7 @@ GObject.registerClass({
         'spinner',
         'thumbnail',
         'thumbnailSeparator',
-        'heading',
+        'titleRow',
         'title',
         'icon',
         'secondaryIcon',

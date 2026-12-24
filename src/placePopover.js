@@ -17,6 +17,8 @@
  * Author: Jonas Danielsson <jonas@threetimestwo.org>
  */
 
+import gettext from 'gettext';
+
 import Geocode from 'gi://GeocodeGlib';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
@@ -30,6 +32,11 @@ import * as PoiCategories from './poiCategories.js';
 import {PoiCategoryGobackRow} from './poiCategoryGobackRow.js';
 import {PoiCategoryRow} from './poiCategoryRow.js';
 import {SearchPopover} from './searchPopover.js';
+
+const _ = gettext.gettext;
+
+// how many of the places viewed last are suggested
+const MAX_RECENT = 8;
 
 export class PlacePopover extends SearchPopover {
 
@@ -48,6 +55,7 @@ export class PlacePopover extends SearchPopover {
         if (hasPoiBrowser) {
             this._overpass = new Overpass();
             this._createPoiCategories();
+            this._initSuggestions();
         }
 
         // This silents warning at Maps exit about this widget being
@@ -58,6 +66,85 @@ export class PlacePopover extends SearchPopover {
     get isShowingPoiBrowser() {
         return this._stack.visible_child === this._poiMainCategories ||
                this._stack.visible_child === this._poiSubCategories;
+    }
+
+    get isShowingSuggestions() {
+        return this._stack.visible_child === this._suggestions ||
+               this._stack.visible_child === this._noFavorites;
+    }
+
+    _initSuggestions() {
+        const list = this._suggestionsListBox;
+
+        list.connect('row-activated', (_list, row) => {
+            if (row === this._exploreRow) {
+                this._entry.grab_focus();
+                this.showPoiMainCategories();
+            } else {
+                this.emit('selected', row.place);
+            }
+        });
+        list.set_header_func((row, before) => {
+            row.set_header(row.heading && row.heading !== before?.heading ?
+                           new Gtk.Label({ label: row.heading,
+                                           xalign: 0,
+                                           css_classes: ['heading'] }) :
+                           null);
+        });
+    }
+
+    /**
+     * Show the favorites, and the places viewed last unless they are not
+     * wanted.
+     * @param {object} params
+     * @param {boolean} params.onlyFavorites opened with a button. The entry
+     *                  does not get the focus, there is nothing to type
+     */
+    showSuggestions({ onlyFavorites = false } = {}) {
+        const {placeStore} = Application;
+        const list = this._suggestionsListBox;
+        const append = (heading, places) => places.forEach(place => {
+            const row = new PlaceListRow({ place, showSecondaryIcon: false });
+
+            row.heading = heading;
+            list.append(row);
+        });
+
+        list.remove_all();
+        this._exploreRow = null;
+        append(_("Starred Places"), placeStore.getFavorites());
+        if (!onlyFavorites) {
+            append(_("Recent"), placeStore.getRecent(MAX_RECENT));
+            if (this._entry.canExplore) {
+                this._exploreRow =
+                    new PoiCategoryRow({ label: _("Explore Nearby Places"),
+                                         iconName: 'explore2-large-symbolic' });
+                list.append(this._exploreRow);
+            }
+        }
+
+        const isEmpty = list.get_row_at_index(0) === null;
+
+        if (isEmpty && !onlyFavorites) {
+            this.popdown();
+            return;
+        }
+
+        this._stack.visible_child = isEmpty ? this._noFavorites :
+                                              this._suggestions;
+        this._suggestions.vadjustment.value = 0;
+        this._limitHeight();
+        if (onlyFavorites) {
+            this._sheet.open = true;
+            list.get_row_at_index(0)?.grab_focus();
+        } else if (!this.isShowing) {
+            this._showPopover();
+        }
+    }
+
+    // whether the results are in a sheet, see below
+    get isSheet() {
+        return this._sheet !== null;
     }
 
     _updateDistances() {
@@ -184,6 +271,7 @@ export class PlacePopover extends SearchPopover {
             return;
 
         for (const scrolledWindow of [this._scrolledWindow,
+                                      this._suggestions,
                                       this._mainCategoriesScrolledWindow,
                                       this._poiSubCategories]) {
             scrolledWindow.max_content_height = height;
@@ -249,9 +337,9 @@ export class PlacePopover extends SearchPopover {
 
         let length = 0;
 
-        for (let row of listBox) {
+        // not the headers
+        while (listBox.get_row_at_index(length))
             length++;
-        }
 
         if (!row)
             idx = (direction === 1) ? 0 : length - 1;
@@ -280,6 +368,8 @@ export class PlacePopover extends SearchPopover {
             return this._poiMainCategoriesListBox;
         else if (this._stack.visible_child === this._poiSubCategories)
             return this._subcategoryListBox;
+        else if (this._stack.visible_child === this._suggestions)
+            return this._suggestionsListBox;
         else
             return this.list;
     }
@@ -389,6 +479,9 @@ GObject.registerClass({
     Children: [ 'list' ],
     InternalChildren: [ 'scrolledWindow',
                         'stack',
+                        'suggestions',
+                        'suggestionsListBox',
+                        'noFavorites',
                         'spinner',
                         'noResultsLabel',
                         'errorLabel',

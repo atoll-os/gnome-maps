@@ -17,7 +17,11 @@ template $Gjs_PlaceView: Box {
         Box heading {
           orientation: vertical;
 
-          Box {
+          styles [
+            "place-heading",
+          ]
+
+          Box titleRow {
             spacing: 6;
 
             Image icon {

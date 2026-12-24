@@ -7,7 +7,9 @@
     <file>downloadsTest.js</file>
     <file>epafTest.js</file>
     <file>narrowSearchTest.js</file>
+    <file>lowWindowTest.js</file>
     <file>narrowWindowTest.js</file>
+    <file>sheetTest.js</file>
     <file>navigationTest.js</file>
     <file>navigatorTest.js</file>
     <file>osmNamesTest.js</file>
