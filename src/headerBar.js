@@ -55,6 +55,11 @@ export class HeaderBarRight extends Gtk.Box {
         this._favoritesButton.popover = new FavoritesPopover({ mapView: mapView });
     }
 
+    useFavoritesSheet() {
+        this._favoritesButton.visible = false;
+        this._favoritesSheetButton.visible = true;
+    }
+
     popdownLayersPopover() {
         this._layersPopover.popdown();
     }
@@ -63,5 +68,6 @@ export class HeaderBarRight extends Gtk.Box {
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/headerbar-right.ui',
     InternalChildren: [ 'layersButton',
-                        'favoritesButton' ]
+                        'favoritesButton',
+                        'favoritesSheetButton' ]
 }, HeaderBarRight);

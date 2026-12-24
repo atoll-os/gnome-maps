@@ -53,6 +53,40 @@ export class SearchBar extends PlaceEntry {
         this._mapView.map.viewport.connect('notify::zoom-level',
                                            this._updateIcon.bind(this));
         this._entry = this._getEntry();
+        this._initSuggestions();
+    }
+
+    // in a sheet, the places to choose from are there before the first letter
+    _initSuggestions() {
+        const focus = new Gtk.EventControllerFocus();
+        const click = new Gtk.GestureClick({
+            propagation_phase: Gtk.PropagationPhase.CAPTURE });
+
+        focus.connect('enter', () => this.suggest());
+        // it can have the focus already
+        click.connect('released', () => this.suggest());
+        this.add_controller(focus);
+        this.add_controller(click);
+    }
+
+    suggest() {
+        // the name of the last place is replaced by what is typed
+        const isUntouched = !this.text || this.text === this._placeText;
+
+        if (this.popover.isSheet && isUntouched && !this.popover.isShowing)
+            this.popover.showSuggestions();
+    }
+
+    _onSearchCleared() {
+        if (this.popover.isSheet && !this.text && this.get_focus_child())
+            this.popover.showSuggestions();
+        else
+            super._onSearchCleared();
+    }
+
+    // whether places nearby can be searched at this zoom level
+    get canExplore() {
+        return this._mapView.map.viewport.zoom_level >= EXPLORE_BUTTON_MIN_ZOOM;
     }
 
     _getEntry() {

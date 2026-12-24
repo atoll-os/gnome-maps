@@ -20,6 +20,7 @@
 // Searching on a phone: the entry is at the bottom, the results are in a sheet
 
 import Gdk from 'gi://Gdk?version=4.0';
+import Gtk from 'gi://Gtk?version=4.0';
 
 const JsUnit = imports.jsUnit;
 
@@ -28,6 +29,7 @@ globalThis.windowSize = [360, 780];
 const {application, assertFits, getTop, isFocused, mapView, newPlace, pressKey,
        run, settled, sheet, showRoute, window} =
     await import('./windowUtils.js');
+const {Application} = await import('../src/application.js');
 
 // results as if they came from the service
 function search() {
@@ -35,6 +37,10 @@ function search() {
     window._searchBar.updateResults(
         [...Array(20).keys()].map(i => newPlace(i / 10000, `Ergebnis ${i}`)),
         'Ergebnis', false);
+}
+
+function pressArrow(keyval) {
+    window._searchBar._keyController.emit('key-pressed', keyval, 0, 0);
 }
 
 const tests = {
@@ -75,6 +81,69 @@ const tests = {
         JsUnit.assertFalse(window._resultsSheet.open);
         JsUnit.assertEquals('Ergebnis 1', window._sheetBar._title.label);
         JsUnit.assertTrue(sheet.reveal_bottom_bar);
+    },
+
+    async suggestions() {
+        const {popover} = window._searchBar;
+        const {placeStore} = Application;
+        const names = () => [...popover._suggestionsListBox].filter(
+            child => child instanceof Gtk.ListBoxRow).map(
+            row => row.place?.name ?? 'explore');
+        const [cafe, museum, pier] = ['Hafencafé', 'Museum', 'Mole'].map(
+            (name, i) => newPlace(i / 1000, name, true));
+
+        [cafe, museum, pier].forEach(place => placeStore.addPlace(place));
+        placeStore.getPlaceItem(museum).isFavorite = true;
+        // looked at again
+        mapView.showPlace(cafe);
+        await settled();
+        window._sheetBar._closeButton.emit('clicked');
+        await settled();
+
+        window.activate_action('find', null);
+        await settled();
+        JsUnit.assertTrue('sheet', window._resultsSheet.open);
+        JsUnit.assertTrue('focus stays', isFocused(window._searchBar));
+        JsUnit.assertEquals('Museum Hafencafé Mole explore', names().join(' '));
+        assertFits('suggestions');
+        // the arrow keys pass the headings
+        for (const index of [0, 1, 2, 3]) {
+            pressArrow(Gdk.KEY_Down);
+            JsUnit.assertEquals(index, popover._suggestionsListBox
+                .get_selected_row().get_index());
+        }
+        pressArrow(Gdk.KEY_Down);
+        JsUnit.assertNull(popover._suggestionsListBox.get_selected_row());
+
+        // something is searched, and cleared again
+        search();
+        JsUnit.assertFalse(popover.isShowingSuggestions);
+        window._searchBar.text = '';
+        window._searchBar._onSearchChanged();
+        await settled();
+        JsUnit.assertTrue(popover.isShowing && popover.isShowingSuggestions);
+
+        popover._suggestionsListBox.get_row_at_index(2).activate();
+        await settled();
+        JsUnit.assertEquals('Mole', window._sheetBar._title.label);
+        JsUnit.assertFalse(window._resultsSheet.open);
+        window._sheetBar._closeButton.emit('clicked');
+        JsUnit.assertEquals('dismissed', '', window._searchBar.text);
+
+        window.activate_action('show-favorites', null);
+        await settled();
+        JsUnit.assertEquals('Museum', names().join(' '));
+        // no keyboard on the screen, there is nothing to type
+        JsUnit.assertFalse(isFocused(window._searchBar));
+        pressKey(window._resultsSheet, Gdk.KEY_Escape);
+        await settled();
+        JsUnit.assertFalse(window._resultsSheet.open);
+
+        placeStore.getPlaceItem(museum).isFavorite = false;
+        window.activate_action('show-favorites', null);
+        JsUnit.assertTrue('says so', popover._noFavorites.get_mapped());
+        window._endSearch();
+        placeStore._removeIf(() => true);
     },
 
     async resultsInRoutePlanner() {

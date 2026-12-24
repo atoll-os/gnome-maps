@@ -431,6 +431,9 @@ export class MainWindow extends Adw.ApplicationWindow {
                 accels: ['<Primary>R'],
                 onActivate: () => this._onShowSearchResultsActivate()
             },
+            'show-favorites': {
+                onActivate: () => this._onShowFavoritesActivate()
+            },
             'print-route': {
                 accels: ['<Primary>P'],
                 onActivate: () => this._printRouteActivate()
@@ -558,6 +561,20 @@ export class MainWindow extends Adw.ApplicationWindow {
             update();
         });
 
+        // without the focus in the entry
+        const resultsController = new Gtk.EventControllerKey();
+
+        resultsController.connect('key-pressed', (_controller, keyval) => {
+            if (keyval !== Gdk.KEY_Escape || !this._searchBar.popover.isShowing)
+                return false;
+
+            this._endSearch();
+            this._mapView.map.grab_focus();
+
+            return true;
+        });
+        this._resultsSheet.add_controller(resultsController);
+
         const keyController = new Gtk.EventControllerKey();
 
         keyController.connect('key-pressed', (controller, keyval) => {
@@ -651,9 +668,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _onSearchKeyPressed(keyval) {
-        // the entry closes the results itself
+        const {popover} = this._searchBar;
+
+        // the entry closes the results itself. Nobody asked for the suggestions
         if (keyval !== Gdk.KEY_Escape || !this._searching ||
-            this._searchBar.popover.isShowing)
+            (popover.isShowing && !popover.isShowingSuggestions))
             return false;
 
         this._endSearch();
@@ -665,6 +684,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     _onSheetBarDismissed() {
         if (this._auxillaryView.stack.visible_child_name === 'placeView') {
             this._onAuxillaryClosed();
+            // its name
+            this._searchBar.place = null;
         } else {
             Application.routeQuery.reset();
             this._bottomSheet.open = false;
@@ -780,6 +801,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._actionBar.pack_start(this._actionBarLeft);
 
         this._actionBarRight = new HeaderBarRight({ mapView: this._mapView });
+        this._actionBarRight.useFavoritesSheet();
         this._actionBar.pack_end(this._actionBarRight);
     }
 
@@ -909,11 +931,19 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._startSearch();
         this._searchBar.grab_focus();
         this._searchBar.select_region(0, this._searchBar.text.length);
+        this._searchBar.suggest();
     }
 
     _onBrowseActivate() {
         this._startSearch();
         this._searchBar.browsePois();
+    }
+
+    _onShowFavoritesActivate() {
+        const {popover} = this._searchBar;
+
+        if (popover.isSheet)
+            popover.showSuggestions({ onlyFavorites: true });
     }
 
     _onShowSearchResultsActivate() {

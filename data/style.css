@@ -296,6 +296,10 @@ button.card.circular {
   border-radius: 9px;
 }
 
+.search-results .places .heading {
+  padding: 12px 6px 6px;
+}
+
 .narrow actionbar button {
   min-width: 44px;
   min-height: 44px;

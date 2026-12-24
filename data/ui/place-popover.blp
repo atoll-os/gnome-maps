@@ -21,6 +21,36 @@ template $Gjs_PlacePopover: $Gjs_SearchPopover {
       "maps-stack",
     ]
 
+    // what to choose from before something is searched
+    StackPage {
+      name: "suggestions";
+
+      child: ScrolledWindow suggestions {
+        hscrollbar-policy: never;
+        propagate-natural-height: true;
+
+        child: ListBox suggestionsListBox {
+          styles [
+            "places",
+          ]
+        };
+      };
+    }
+
+    StackPage {
+      child: Adw.StatusPage noFavorites {
+        icon-name: "starred-symbolic";
+        title: _("No Starred Places");
+        // Translators: This referres to the action of "starring" places
+        description: _("Star places to get them listed here");
+
+        styles [
+          "compact",
+          "dimmed",
+        ]
+      };
+    }
+
     StackPage {
       name: "poiMainCategories";
 

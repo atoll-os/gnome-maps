@@ -316,6 +316,35 @@ export class PlaceStore extends GObject.Object {
     }
 
     /**
+     * Gets the favorites, the last viewed one first
+     *
+     * @returns {Place[]}
+     */
+    getFavorites() {
+        return this._getLastViewed((placeItem) => placeItem.isFavorite);
+    }
+
+    /**
+     * Gets the places and routes that were viewed last and are no favorites
+     *
+     * @param {number} limit
+     * @returns {Place[]}
+     */
+    getRecent(limit) {
+        return this._getLastViewed(
+            (placeItem) => !placeItem.isFavorite && placeItem.place.store !== false
+        ).slice(0, limit);
+    }
+
+    /** @private */
+    _getLastViewed(filter) {
+        return this._places
+            .filter(filter)
+            .sort((a, b) => b.viewOrd - a.viewOrd)
+            .map((placeItem) => placeItem.place);
+    }
+
+    /**
      * Gets the Place in the store that matches the given place,
      * if any.
      *

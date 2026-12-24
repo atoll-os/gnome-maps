@@ -111,9 +111,9 @@ export async function settled() {
     }
 }
 
-export function newPlace(offset = 0, name = 'Hafencafé') {
+export function newPlace(offset = 0, name = 'Hafencafé', store = false) {
     return new Place({ name,
-                       store: false,
+                       store,
                        location: new Location({ latitude:  LATITUDE + offset,
                                                 longitude: LONGITUDE }) });
 }
