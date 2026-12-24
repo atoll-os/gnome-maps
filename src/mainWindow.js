@@ -32,6 +32,7 @@ import Shumate from 'gi://Shumate';
 
 import {Application} from './application.js';
 import {AuxillaryView} from './auxillaryView.js';
+import './detentSheet.js';
 import {ExportViewDialog} from './exportViewDialog.js';
 import * as Geoclue from './geoclue.js';
 import * as GeocodeFactory from './geocode.js';
@@ -59,14 +60,8 @@ const _PLACE_ENTRY_MARGIN = 36;
 // space around the buttons on the map
 const _CONTROLS_MARGIN = 18;
 
-/* the open bottom sheet takes this part of the window, so that the map above
- * it stays usable, but at least the minimum height
- */
-const _SHEET_FRACTION = 0.5;
-const _SHEET_MIN_HEIGHT = 320;
-
-// what Adw.BottomSheet leaves free at the top of a small window
-const _SHEET_TOP_PADDING = 30;
+// the results of a search take at most this part of the window
+const _RESULTS_FRACTION = 0.5;
 
 export class MainWindow extends Adw.ApplicationWindow {
 
@@ -503,6 +498,7 @@ export class MainWindow extends Adw.ApplicationWindow {
                 return;
 
             if (this._bottomSheet.open) {
+                this._auxillaryView.scrollToStart();
                 // focus routing start entry if the aux showing route planner
                 if (this._auxillaryView.stack.visible_chile_name === 'routeView')
                     this._auxillaryView.focusStartEntry();
@@ -535,6 +531,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     _initSheet() {
         this._sheetBar.connect('dismissed', () => this._onSheetBarDismissed());
         this._sheetBar.connect('search', () => this._onFindActivate());
+        this._sheetBar.connect('back', () => this._onBackButtonClicked());
+        this._sheetBar.sheet = this._bottomSheet;
         this._auxillaryView.stack.connect('notify::visible-child-name',
                                           () => this._updateSheetBar());
         this._mapView.connect('notify::routeShowing',
@@ -544,13 +542,10 @@ export class MainWindow extends Adw.ApplicationWindow {
                                   () => this._updateCoveredHeight());
         this.connect('realize', () => {
             const surface = this.get_surface();
+            // follows the on-screen keyboard, too
             const update = () => {
-                this._sheetClamp.maximum_size =
-                    Math.max(surface.height * _SHEET_FRACTION,
-                             _SHEET_MIN_HEIGHT);
-                // follows the on-screen keyboard, too
                 this._searchBar.popover.sheetHeight =
-                    surface.height * _SHEET_FRACTION;
+                    surface.height * _RESULTS_FRACTION;
             };
 
             surface.connect('notify::height', update);
@@ -563,12 +558,14 @@ export class MainWindow extends Adw.ApplicationWindow {
             if (keyval !== Gdk.KEY_Escape)
                 return false;
 
-            this._onSheetBarDismissed();
+            if (this._bottomSheet.open)
+                this._bottomSheet.open = false;
+            else
+                this._onSheetBarDismissed();
 
             return true;
         });
-        // the button around the bar has the focus
-        this._sheetBar.parent.add_controller(keyController);
+        this._bottomSheet.header.add_controller(keyController);
     }
 
     // show what the sheet is about in the bar that is left when it is closed
@@ -577,6 +574,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         const showing = this._auxillaryView.stack.visible_child_name;
         let reveal = true;
 
+        this._sheetBar.canGoBack = showing !== 'placeView' &&
+                                   this._hasBackTarget();
         if (showing === 'placeView') {
             this._sheetBar.showPlace(this._auxillaryView.placeView,
                                      this._mapView);
@@ -590,6 +589,7 @@ export class MainWindow extends Adw.ApplicationWindow {
                 this._sheetBar.showRoute(Utils.prettyTime(route.time),
                                          Utils.prettyDistance(route.distance), true);
         } else {
+            this._sheetBar.showPlanner();
             reveal = false;
         }
 
@@ -601,21 +601,14 @@ export class MainWindow extends Adw.ApplicationWindow {
         const [, barsHeight] =
             this._bottomBars.measure(Gtk.Orientation.VERTICAL, -1);
 
-        this._sheetBar.height_request =
+        this._sheetBar.height_request = !reveal ? -1 :
             Math.max(barsHeight - this._sheetBar.margin_top -
                      this._sheetBar.margin_bottom, -1);
 
         this._bottomSheet.reveal_bottom_bar = reveal;
 
-        /* on a small window the name of the place is next to the close button
-         * to save space. The back button is not needed there: closing the
-         * place goes back to the route
-         */
-        const compact = this.application.adaptive_mode &&
-                        showing === 'placeView';
-
-        this._sidebarToolbarView.extend_content_to_top_edge = compact;
-        this._backButton.visible = !compact && this._hasBackTarget();
+        // on a narrow window, closing the place goes back to the route
+        this._backButton.visible = this._hasBackTarget();
 
         // the bar lies over the search and the action bar
         this._bottomBars.can_focus = !reveal;
@@ -660,16 +653,18 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _onSheetBarDismissed() {
-        if (this._auxillaryView.stack.visible_child_name === 'placeView')
+        if (this._auxillaryView.stack.visible_child_name === 'placeView') {
             this._onAuxillaryClosed();
-        else
+        } else {
             Application.routeQuery.reset();
+            this._bottomSheet.open = false;
+        }
     }
 
     // tell the map how much of it is covered, and keep its buttons above that
     _updateCoveredHeight() {
         const sheet = this._bottomSheet;
-        const [width, height] = [sheet.get_width(), sheet.get_height()];
+        const height = sheet.get_height();
 
         if (!this.application?.adaptive_mode || height === 0) {
             this._mapView.coveredHeight = 0;
@@ -684,18 +679,11 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         // the action bar is below the map
         const below = height - bounds.origin.y - bounds.size.height;
-        // the height the sheet will have, not the one during the animation
-        let sheetHeight = 0;
-
-        if (sheet.open) {
-            const [, natural] =
-                this._sheetClamp.measure(Gtk.Orientation.VERTICAL, width);
-
-            sheetHeight = Math.min(natural, height - _SHEET_TOP_PADDING);
-        } else if (sheet.reveal_bottom_bar) {
-            [, sheetHeight] =
-                this._sheetBar.parent.measure(Gtk.Orientation.VERTICAL, width);
-        }
+        /* the height the sheet will have, not the one during the animation.
+         * There is no map to look at next to a sheet in full height, it stays
+         * where it is for when the sheet gets lower again
+         */
+        const sheetHeight = sheet.half_target_height;
 
         // the buttons on the map are above the sheet, not over the place
         if (sheetHeight > below) {
@@ -707,7 +695,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         } else {
             this._mapView.coveredHeight = 0;
         }
-        this._setControlsOffset(Math.max(0, sheet.sheet_height - below));
+        this._setControlsOffset(Math.max(0, Math.min(sheet.sheet_height,
+                                                     sheet.half_limit) - below));
     }
 
     _setControlsOffset(offset) {
@@ -791,8 +780,6 @@ export class MainWindow extends Adw.ApplicationWindow {
             this.splitView.show_sidebar &&
             this._auxillaryView.stack.visible_child_name !== 'placeView';
         this._updateSheetBar();
-        this._closeSidebarButton.add_css_class('circular');
-        this._closeSidebarButton.add_css_class('touch-target');
         this._headerBarLeft.hide();
         this._headerBarRight.hide();
         this._searchBar.set_margin_start(0);
@@ -802,6 +789,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._searchRow.prepend(this._searchBar);
         this._searchBar.popover.sheet = this._resultsSheet;
         this._auxillaryView.routeView.resultsBelow = true;
+        this._auxillaryView.routeView.scrollsAsOne = true;
         this._updateHeaderBar();
         this.lookup_action('show-map-center').enabled = true;
         this.add_css_class('narrow');
@@ -821,14 +809,13 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.splitView.show_sidebar = this._bottomSheet.open ||
                                       this._bottomSheet.reveal_bottom_bar;
         this._updateSheetBar();
-        this._closeSidebarButton.remove_css_class('circular');
-        this._closeSidebarButton.remove_css_class('touch-target');
         this._headerBarLeft.show();
         this._headerBarRight.show();
         this._searchBar.set_margin_start(_PLACE_ENTRY_MARGIN);
         this._searchBar.set_margin_end(_PLACE_ENTRY_MARGIN);
         this._searchBar.popover.sheet = null;
         this._auxillaryView.routeView.resultsBelow = false;
+        this._auxillaryView.routeView.scrollsAsOne = false;
         this._searchRow.remove(this._searchBar);
         this._headerBar.title_widget = this._searchBar;
         this._updateHeaderBar();
@@ -1192,12 +1179,10 @@ GObject.registerClass({
                         'resultsSheet',
                         'bottomBars',
                         'searchRow',
-                        'sheetClamp',
                         'navigationBanner',
                         'navigationBar',
                         'centerRevealer',
                         'centerButton',
-                        'sidebarToolbarView',
                         'closeSidebarButton',
                         'breakpoint',
                         'licenseRevealer',

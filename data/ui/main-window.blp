@@ -52,9 +52,7 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
       multiLayoutView.layout-name: "narrow";
       bottomBars.visible: true;
       mainMenuButton.visible: false;
-      closeSidebarButton.icon-name: "window-close-symbolic";
-      closeSidebarButton.tooltip-text: _("Close");
-      sidebarHeaderBar.show-end-title-buttons: false;
+      sidebarHeaderBar.visible: false;
     }
   }
 
@@ -85,25 +83,17 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
       Adw.Layout {
         name: "narrow";
 
-        content: Adw.BottomSheet bottomSheet {
-          show-drag-handle: true;
-          modal: false;
-          reveal-bottom-bar: false;
-
+        content: $Gjs_DetentSheet bottomSheet {
           content: Adw.LayoutSlot {
             id: "primary";
           };
 
-          sheet: Adw.Clamp sheetClamp {
-            orientation: vertical;
-            unit: px;
+          // the same in all heights of the sheet
+          header: $Gjs_SheetBar sheetBar {};
 
-            child: Adw.LayoutSlot {
-              id: "secondary";
-            };
+          body: Adw.LayoutSlot {
+            id: "secondary";
           };
-
-          bottom-bar: $Gjs_SheetBar sheetBar {};
         };
       }
 

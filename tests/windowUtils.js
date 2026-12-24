@@ -279,7 +279,7 @@ async function runAll(tests) {
             print(`ok - ${name}`);
         } catch (e) {
             failed++;
-            print(`not ok - ${name}: ${e.message ?? e}\n${e.stack ?? ''}`);
+            print(`not ok - ${name}: ${e.comment ?? ""} ${e.message ?? e}\n${e.stack ?? ''}`);
         }
         await reset();
     }

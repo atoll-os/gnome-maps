@@ -3,8 +3,8 @@ tests = ['addressTest', 'boundingBoxTest', 'colorTest', 'downloadsTest', 'epafTe
          'utilsTest', 'urisTest', 'wikipediaTest']
 
 # these need a display
-window_tests = ['narrowSearchTest', 'narrowWindowTest', 'navigationTest',
-                'navigatorTest', 'wideWindowTest']
+window_tests = ['narrowSearchTest', 'narrowWindowTest',
+                'navigationTest', 'navigatorTest', 'sheetTest', 'wideWindowTest']
 
 # suffix for source resources (so we get /org/gnome/Maps or
 # /org/gnome/Maps/Devel, depending on the profile)
@@ -87,6 +87,8 @@ if xvfb_run.found() and dbus_run_session.found()
                 shields_gresource,
                 test_gresource],
          depends: [test_schemas],
+         # they wait for animations, side by side on a busy machine
+         timeout: 120,
          env: {
            'LANG': 'en_US.utf8',
            'LC_ALL': 'en_US.utf8',

@@ -38,6 +38,7 @@
     <file>circleIconMarker.js</file>
     <file>color.js</file>
     <file>constants.js</file>
+    <file>detentSheet.js</file>
     <file>downloads.js</file>
     <file>epaf.js</file>
     <file>exportViewDialog.js</file>

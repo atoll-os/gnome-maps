@@ -1,7 +1,7 @@
 /* -*- Mode: JS2; indent-tabs-mode: nil; js2-basic-offset: 4 -*- */
 /* vim: set et ts=4 sw=4: */
 /*
- * Copyright (c) 2026 Pascal Garber
+ * Copyright (c) 2026 The Atoll authors
  *
  * GNOME Maps is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by the
@@ -20,6 +20,7 @@
 import gettext from 'gettext';
 
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
@@ -28,8 +29,8 @@ import {PlaceButtons} from './placeButtons.js';
 const _ = gettext.gettext;
 
 /**
- * What is left of the bottom sheet when it is small: the selected place with
- * its buttons, or the route that is shown on the map.
+ * The upper part of the bottom sheet, and what is left of it when it is small:
+ * the selected place with its buttons, or the route that is shown on the map.
  */
 export class SheetBar extends Gtk.Box {
 
@@ -38,6 +39,60 @@ export class SheetBar extends Gtk.Box {
 
         this._closeButton.connect('clicked', () => this.emit('dismissed'));
         this._searchButton.connect('clicked', () => this.emit('search'));
+        this._backButton.connect('clicked', () => this.emit('back'));
+        this._initHeights();
+    }
+
+    // everything a drag does, with a tap or the keyboard
+    _initHeights() {
+        const click = new Gtk.GestureClick();
+        const key = new Gtk.EventControllerKey();
+
+        this._handleButton.connect('clicked', () => this.sheet.cycle());
+        click.connect('released', () => {
+            if (!this.sheet.full)
+                this.sheet.cycle();
+        });
+        this._titles.add_controller(click);
+        key.connect('key-pressed', (_controller, keyval) => {
+            if (keyval !== Gdk.KEY_Up && keyval !== Gdk.KEY_Down)
+                return Gdk.EVENT_PROPAGATE;
+
+            this.sheet.step(keyval === Gdk.KEY_Up);
+
+            return Gdk.EVENT_STOP;
+        });
+        this._handleButton.add_controller(key);
+    }
+
+    get sheet() {
+        return this._sheet;
+    }
+
+    set sheet(sheet) {
+        this._sheet = sheet;
+        sheet.connect('notify::open', () => this._updateHandle());
+        sheet.connect('notify::full', () => this._updateHandle());
+        this._updateHandle();
+    }
+
+    // what the handle does next
+    _updateHandle() {
+        const {open, full} = this._sheet;
+
+        this._handleButton.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [!open ? _("Show Details") :
+             !full && this._sheet.can_grow ? _("Show in Full Height") :
+                                             _("Hide Details")]);
+    }
+
+    get canGoBack() {
+        return this._backButton.visible;
+    }
+
+    set canGoBack(value) {
+        this._backButton.visible = value;
     }
 
     // follow the details of a place view
@@ -56,6 +111,7 @@ export class SheetBar extends Gtk.Box {
         }
 
         this._buttons.visible = true;
+        this._searchButton.visible = true;
         this._closeButton.tooltip_text = _("Close");
         this._updatePlace();
     }
@@ -64,8 +120,20 @@ export class SheetBar extends Gtk.Box {
         this._disconnectPlaceView();
         this._buttons.child = canNavigate ? this._createStartButton() : null;
         this._buttons.visible = canNavigate;
+        this._searchButton.visible = true;
         this._closeButton.tooltip_text = _("Clear Current Route");
         this._setLabels(duration, details);
+    }
+
+    // the route planner, as long as there is no route
+    showPlanner() {
+        this._disconnectPlaceView();
+        this._buttons.child = null;
+        this._buttons.visible = false;
+        // the entries of the planner search
+        this._searchButton.visible = false;
+        this._closeButton.tooltip_text = _("Close");
+        this._setLabels(_("Route Planner"), '');
     }
 
     _createStartButton() {
@@ -92,19 +160,18 @@ export class SheetBar extends Gtk.Box {
         this._title.label = title;
         this._subtitle.label = subtitle;
         this._subtitle.visible = !!subtitle;
-
-        // the bar is the child of a button, which opens the sheet
-        this.parent?.update_property([Gtk.AccessibleProperty.LABEL],
-                                     [[title, subtitle].filter(s => s).join(', ')]);
     }
 }
 
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/sheet-bar.ui',
-    InternalChildren: [ 'title', 'subtitle', 'searchButton', 'closeButton', 'buttons' ],
+    InternalChildren: [ 'handleButton', 'titles', 'title', 'subtitle',
+                        'searchButton', 'closeButton', 'backButton', 'buttons' ],
     Signals: {
         // the button to dismiss the place or the route was clicked
         'dismissed': {},
-        'search': {}
+        'search': {},
+        // the button to go back from the route to the place was clicked
+        'back': {}
     }
 }, SheetBar);

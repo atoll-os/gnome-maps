@@ -12,7 +12,6 @@ template $Gjs_AuxillaryView: Grid {
   Stack stack {
     transition-type: crossfade;
     vhomogeneous: false;
-    interpolate-size: true;
 
     styles [
       "maps-stack",
@@ -21,9 +20,11 @@ template $Gjs_AuxillaryView: Grid {
     StackPage {
       name: "routeView";
 
-      child: Adw.Bin routeBin {
+      child: ScrolledWindow routeBin {
         vexpand: true;
         hexpand: true;
+        hscrollbar-policy: never;
+        propagate-natural-height: true;
       };
     }
 

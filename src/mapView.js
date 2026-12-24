@@ -153,15 +153,12 @@ export class MapView extends Gtk.Overlay {
 
         this._coveredHeight = value;
 
-        if (!grows)
-            return;
-
         /* start again if the map is on its way to somewhere, as that would
-         * now end up too low
+         * now not end up in the middle
          */
         if (this._goingTo)
             this._move(this._goingTo);
-        else if (!this.routeShowing &&
+        else if (grows && !this.routeShowing &&
                  this._placeLayer.get_markers().length > 0)
             this._ensureVisible(Application.application.selected_place);
     }

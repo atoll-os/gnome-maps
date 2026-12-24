@@ -46,6 +46,9 @@ function findEntry(widget) {
 // the buttons that are hard to hit with a finger
 function findSmall(widget, small) {
     for (const child of widget) {
+        // the title below the handle does the same
+        if (child.has_css_class('sheet-bar-handle'))
+            continue;
         if (child instanceof Gtk.Button && child.get_mapped()) {
             const {width, height} = child.compute_bounds(window)[1].size;
 
@@ -104,7 +107,6 @@ const tests = {
         sheet.open = true;
         await settled();
 
-        JsUnit.assertFalse('not modal', sheet.modal);
         // the map is what is under a finger above the sheet
         const [, point] = mapView.compute_point(window,
             new Graphene.Point({ x: 60, y: 60 }));
@@ -165,7 +167,7 @@ const tests = {
         assertVisible('start', LATITUDE, LONGITUDE);
         assertVisible('end', LATITUDE + .008, LONGITUDE + .004);
         // in the middle, also when the sheet grew on the way there
-        JsUnit.assertTrue(Math.abs(getY(LATITUDE + .004) -
+        JsUnit.assertTrue(`${getY(LATITUDE + .004)} in ${mapView.visibleHeight}`, Math.abs(getY(LATITUDE + .004) -
                                    mapView.visibleHeight / 2) < 3);
 
         sheet.open = false;
@@ -245,6 +247,10 @@ const tests = {
         mapView.showPlace(newPlace());
         await settled();
         findSmall(window._sheetBar, small);
+        showRoute();
+        await settled();
+        findSmall(window._sheetBar, small);
+        findSmall(window._auxillaryView.routeView._entryList, small);
         JsUnit.assertEquals('', small.join(', '));
     },
 
@@ -262,23 +268,22 @@ const tests = {
         }
     },
 
-    async favoriteInBarAndSheet() {
+    // the bar has the buttons in all heights
+    async buttonsOnlyOnce() {
         const place = newPlace();
 
         place.store = true;
         mapView.showPlace(place);
         await settled();
 
-        const [inBar, inSheet] =
-            [window._sheetBar._buttons.child,
-             window._auxillaryView.placeView._placeButtons.get_first_child()];
+        const {placeView} = window._auxillaryView;
 
-        inBar._favoriteButton.emit('clicked');
         sheet.open = true;
         await settled();
-        JsUnit.assertEquals('starred-symbolic',
-                            inSheet._favoriteButton.icon_name);
-        inSheet._favoriteButton.emit('clicked');
+        JsUnit.assertTrue(window._sheetBar._buttons.child.get_mapped());
+        JsUnit.assertTrue(placeView.get_mapped());
+        JsUnit.assertFalse('buttons', placeView._placeButtons.get_mapped());
+        JsUnit.assertFalse('title', placeView._title.get_mapped());
     }
 };
 

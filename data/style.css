@@ -137,11 +137,30 @@ button.card.circular {
   min-height: 28px;
 }
 
+/* the button is larger than what is seen of it */
 .sheet-bar-handle {
+  min-width: 108px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.sheet-bar-handle > box {
   min-width: 54px;
   min-height: 6px;
   border-radius: 3px;
   background-color: alpha(currentColor, .25);
+}
+
+.sheet-bar-handle:hover > box {
+  background-color: alpha(currentColor, .4);
+}
+
+/* like Adw.BottomSheet */
+.detent-sheet {
+  background-color: @dialog_bg_color;
+  color: @dialog_fg_color;
+  border-radius: 15px 15px 0 0;
+  box-shadow: 0 0 5px 2px alpha(black, .13), 0 0 14px 3px alpha(black, .08);
 }
 
 .dim-spinbutton spinbutton text {
@@ -261,6 +280,22 @@ button.card.circular {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
+}
+
+/* the route planner */
+.narrow #sidebar-entry-list entry,
+.narrow #sidebar-entry-list button,
+.narrow toggle-group > toggle {
+  min-height: 44px;
+}
+
+.narrow #sidebar-entry-list button {
+  min-width: 44px;
+  padding: 0;
+}
+
+.narrow toggle-group > toggle {
+  min-width: 44px;
 }
 
 /* what is read in passing while following a route */
