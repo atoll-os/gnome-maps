@@ -26,8 +26,10 @@ import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {Application} from './application.js';
+import {setMenuSheet} from './menuSheet.js';
 import {OSMAccountDialog} from './osmAccountDialog.js';
 import {OSMEditDialog} from './osmEditDialog.js';
+import {PlaceFormatter} from './placeFormatter.js';
 import {PlaceStore} from './placeStore.js';
 import {RouteQuery} from './routeQuery.js';
 import {SendToDialog} from './sendToDialog.js';
@@ -134,7 +136,10 @@ export class PlaceButtons extends Gtk.Box {
             }
         }, null);
         this.insert_action_group('place', this._actions);
-        this._moreButton.set_create_popup_func(() => this._updateMenu());
+        setMenuSheet(this._moreButton, {
+            getTitle: () => new PlaceFormatter(this._place).title,
+            update: () => this._updateMenu(),
+            groups: { place: this._actions } });
     }
 
     _updateMenu() {

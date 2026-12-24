@@ -118,8 +118,8 @@ export class SheetBar extends Gtk.Box {
 
     showRoute(duration, details, canNavigate = false) {
         this._disconnectPlaceView();
-        this._buttons.child = canNavigate ? this._createStartButton() : null;
-        this._buttons.visible = canNavigate;
+        this._buttons.child = this._createRouteButtons(canNavigate);
+        this._buttons.visible = true;
         this._searchButton.visible = true;
         this._closeButton.tooltip_text = _("Clear Current Route");
         this._setLabels(duration, details);
@@ -136,14 +136,26 @@ export class SheetBar extends Gtk.Box {
         this._setLabels(_("Route Planner"), '');
     }
 
-    _createStartButton() {
-        const button = new Gtk.Button({ label: _("Start Navigation"),
-                                        action_name: 'win.toggle-navigation' });
+    _createRouteButtons(canNavigate) {
+        const box = new Gtk.Box({ spacing: 6 });
 
-        ['pill', 'touch-target', 'suggested-action'].forEach(
-            name => button.add_css_class(name));
+        if (canNavigate) {
+            box.append(new Gtk.Button({
+                label: _("Start Navigation"),
+                hexpand: true,
+                action_name: 'win.toggle-navigation',
+                css_classes: ['pill', 'touch-target', 'suggested-action'] }));
+        }
+        box.append(new Gtk.Button({
+            icon_name: 'document-print-symbolic',
+            tooltip_text: _("Print Route"),
+            hexpand: !canNavigate,
+            halign: Gtk.Align.END,
+            valign: Gtk.Align.CENTER,
+            action_name: 'win.print-route',
+            css_classes: ['circular', 'touch-target'] }));
 
-        return button;
+        return box;
     }
 
     _disconnectPlaceView() {

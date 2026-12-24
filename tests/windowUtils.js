@@ -43,6 +43,8 @@ export const LATITUDE = 60.39;
 export const LONGITUDE = 5.32;
 
 pkg.name = 'org.gnome.Maps';
+// the menus are popovers if it is not installed
+pkg.priel = GLib.getenv('MAPS_TEST_PRIEL') !== 'no';
 // use the settings schema from GSETTINGS_SCHEMA_DIR
 pkg.moduledir = 'resource:///org/gnome/Maps';
 pkg.initGettext();

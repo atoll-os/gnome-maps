@@ -20,12 +20,17 @@
  *         Zeeshan Ali (Khattak) <zeeshanak@gnome.org>
  */
 
+import gettext from 'gettext';
+
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {FavoritesPopover} from './favoritesPopover.js';
 import {LayersPopover} from './layersPopover.js';
+import {setMenuSheet} from './menuSheet.js';
 import {MapView} from './mapView.js';
+
+const _ = gettext.gettext;
 
 export class HeaderBarLeft extends Gtk.Box {
     constructor({mapView, ...params}) {
@@ -43,6 +48,10 @@ export class HeaderBarRight extends Gtk.Box {
 
         this._layersPopover = new LayersPopover({ mapView: mapView });
         this._layersButton.popover = this._layersPopover;
+        setMenuSheet(this._layersButton, {
+            getTitle: () => _("Layers"),
+            children: { layers_list: sheet =>
+                this._layersPopover.createList(sheet) } });
         this._favoritesButton.popover = new FavoritesPopover({ mapView: mapView });
     }
 

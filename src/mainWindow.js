@@ -38,6 +38,7 @@ import * as Geoclue from './geoclue.js';
 import * as GeocodeFactory from './geocode.js';
 import {HeaderBarLeft, HeaderBarRight} from './headerBar.js';
 import {MapView} from './mapView.js';
+import {setMenuSheet} from './menuSheet.js';
 import './navigationBanner.js';
 import './navigationBar.js';
 import {NavigationMode} from './navigationMode.js';
@@ -532,6 +533,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _initSheet() {
+        setMenuSheet(this._bottomMenuButton, {
+            getTitle: () => _("Main Menu") });
         this._sheetBar.connect('dismissed', () => this._onSheetBarDismissed());
         this._sheetBar.connect('search', () => this._onFindActivate());
         this._sheetBar.connect('back', () => this._onBackButtonClicked());
@@ -1204,6 +1207,7 @@ GObject.registerClass({
                         'overlay',
                         'mapOverlay',
                         'auxillaryViewContainer',
+                        'bottomMenuButton',
                         'bottomSheet',
                         'sheetBar',
                         'resultsSheet',

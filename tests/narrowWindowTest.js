@@ -238,6 +238,40 @@ const tests = {
         JsUnit.assertTrue('planner', sheet.open);
     },
 
+    async menusAsSheets() {
+        const {available} = await import('../src/menuSheet.js');
+
+        if (!available) {
+            print('# skipped, there is no Priel');
+            return;
+        }
+
+        const open = async button => {
+            button.popup();
+            await settled();
+            const dialog = window.visible_dialog;
+
+            JsUnit.assertEquals('Priel_MenuSheet', dialog?.constructor.$gtype.name
+                .replace('PrielMenuSheet', 'Priel_MenuSheet'));
+            JsUnit.assertNull('popover', button.popover);
+            dialog.force_close();
+            await settled();
+            // for the next time, and for a wide window
+            JsUnit.assertFalse(button.active);
+            JsUnit.assertNotNull(button.popover);
+
+            return dialog.title;
+        };
+
+        await open(window._bottomMenuButton);
+        await open(window._bottomMenuButton);
+        await open(window._actionBarRight._layersButton);
+        mapView.showPlace(newPlace(.0031));
+        await settled();
+        JsUnit.assertEquals('Hafencafé',
+            await open(window._sheetBar._buttons.child._moreButton));
+    },
+
     async buttonsForFingers() {
         const small = [];
 

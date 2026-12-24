@@ -81,6 +81,30 @@ export class LayersPopover extends Gtk.PopoverMenu {
         });
     }
 
+    // the layers for a sheet, which closes when the map shows one of them
+    createList(sheet) {
+        const list = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.NONE,
+                                       css_classes: ['boxed-list'] });
+        const store = this._mapView.shapeLayerStore;
+
+        list.bind_model(store, shapeLayer => {
+            const row = new ShapeLayerRow({ shapeLayer });
+
+            row.closeButton.connect('clicked',
+                                    () => this._mapView.removeShapeLayer(shapeLayer));
+
+            return row;
+        });
+        list.connect('row-activated', (_list, row) => {
+            sheet.close();
+            this._mapView.gotoBBox(row.shapeLayer.bbox);
+        });
+        store.bind_property('n-items', list, 'visible',
+                            GObject.BindingFlags.SYNC_CREATE);
+
+        return list;
+    }
+
     _onRemoveClicked(row) {
         this._mapView.removeShapeLayer(row.shapeLayer);
         let numLayers = 0;
