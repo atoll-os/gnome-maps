@@ -73,6 +73,7 @@ src/searchBar.js
 src/sendToDialog.js
 src/shapeLayer.js
 src/sheetBar.js
+src/sheetHandle.js
 src/transit/itinerary.js
 src/transit/leg.js
 src/transit/plan.js

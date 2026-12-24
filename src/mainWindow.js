@@ -65,7 +65,9 @@ const _NAVIGATION_MAX_WIDTH = 420;
 // space around the buttons on the map
 const _CONTROLS_MARGIN = 18;
 
-// the results of a search take at most this part of the window
+/* the results of a search take this part of the window at half height, also
+ * above an on-screen keyboard
+ */
 const _RESULTS_FRACTION = 0.5;
 
 export class MainWindow extends Adw.ApplicationWindow {
@@ -547,6 +549,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._sheetBar.connect('search', () => this._onFindActivate());
         this._sheetBar.connect('back', () => this._onBackButtonClicked());
         this._sheetBar.sheet = this._bottomSheet;
+        this._resultsHandle.sheet = this._resultsSheet;
         this._auxillaryView.stack.connect('notify::visible-child-name',
                                           () => this._updateSheetBar());
         this._mapView.connect('notify::routeShowing',
@@ -558,7 +561,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             const surface = this.get_surface();
             // follows the on-screen keyboard, too
             const update = () => {
-                this._searchBar.popover.sheetHeight =
+                this._resultsSheet.half_limit =
                     surface.height * _RESULTS_FRACTION;
             };
 
@@ -814,7 +817,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.application.adaptive_mode = true;
         // a place starts small, so that the map is what is seen first
         this._bottomSheet.open =
-            this.splitView.show_sidebar &&
+            this.splitView.show_sidebar && !Application.navigator.active &&
             this._auxillaryView.stack.visible_child_name !== 'placeView';
         this._updateSheetBar();
         this._headerBarLeft.hide();
@@ -846,10 +849,12 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.splitView.enable_show_gesture = !low;
         if (low && this.splitView.show_sidebar) {
             this._sidebarAway = true;
-            this.splitView.show_sidebar = false;
+            /* this hides it, too. It lies over the map meanwhile, there is no
+             * room for it beside what to do next
+             */
+            this.splitView.collapsed = true;
         } else if (!low && this._sidebarAway) {
-            if (!this.application.adaptive_mode)
-                this.splitView.show_sidebar = true;
+            this.splitView.collapsed = false;
             this._sidebarAway = false;
         }
         this._updateHeaderBar();
@@ -1295,6 +1300,7 @@ GObject.registerClass({
                         'bottomSheet',
                         'sheetBar',
                         'resultsSheet',
+                        'resultsHandle',
                         'bottomBars',
                         'searchRow',
                         'navigationBanner',

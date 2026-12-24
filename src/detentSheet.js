@@ -134,8 +134,11 @@ export class DetentSheet extends Gtk.Widget {
     }
 
     set body(widget) {
-        if (this._body)
+        if (this._body) {
             this._frame.remove(this._body);
+            // as it was, for its next parent
+            this._body.visible = true;
+        }
         this._body = widget;
         if (widget) {
             widget.vexpand = true;
@@ -185,7 +188,7 @@ export class DetentSheet extends Gtk.Widget {
     // the height of the header
     get bottom_bar_height() {
         return this._header?.measure(Gtk.Orientation.VERTICAL,
-                                     this.get_width())[1] ?? 0;
+                                     this.get_width() || -1)[1] ?? 0;
     }
 
     // the height it will have when it does not move anymore
@@ -200,7 +203,14 @@ export class DetentSheet extends Gtk.Widget {
 
     // the largest height at half of the window, for any body
     get half_limit() {
-        return Math.max(this.get_height() * HALF_FRACTION, HALF_MIN_HEIGHT);
+        return this._halfLimit ??
+               Math.max(this.get_height() * HALF_FRACTION, HALF_MIN_HEIGHT);
+    }
+
+    // a height in px, or null for the default
+    set half_limit(value) {
+        this._halfLimit = value;
+        this.queue_allocate();
     }
 
     // whether the full height shows more than half of it
@@ -245,7 +255,7 @@ export class DetentSheet extends Gtk.Widget {
 
     // with the body, also when it is hidden now
     _measureNatural() {
-        const width = this.get_width();
+        const width = this.get_width() || -1;
         const visible = this._body?.visible ?? true;
 
         if (visible)

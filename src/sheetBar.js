@@ -20,11 +20,11 @@
 import gettext from 'gettext';
 
 import Adw from 'gi://Adw';
-import Gdk from 'gi://Gdk';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {PlaceButtons} from './placeButtons.js';
+import './sheetHandle.js';
 
 const _ = gettext.gettext;
 
@@ -40,51 +40,22 @@ export class SheetBar extends Gtk.Box {
         this._closeButton.connect('clicked', () => this.emit('dismissed'));
         this._searchButton.connect('clicked', () => this.emit('search'));
         this._backButton.connect('clicked', () => this.emit('back'));
-        this._initHeights();
-    }
 
-    // everything a drag does, with a tap or the keyboard
-    _initHeights() {
         const click = new Gtk.GestureClick();
-        const key = new Gtk.EventControllerKey();
 
-        this._handleButton.connect('clicked', () => this.sheet.cycle());
         click.connect('released', () => {
             if (!this.sheet.full)
                 this.sheet.cycle();
         });
         this._titles.add_controller(click);
-        key.connect('key-pressed', (_controller, keyval) => {
-            if (keyval !== Gdk.KEY_Up && keyval !== Gdk.KEY_Down)
-                return Gdk.EVENT_PROPAGATE;
-
-            this.sheet.step(keyval === Gdk.KEY_Up);
-
-            return Gdk.EVENT_STOP;
-        });
-        this._handleButton.add_controller(key);
     }
 
     get sheet() {
-        return this._sheet;
+        return this._handle.sheet;
     }
 
     set sheet(sheet) {
-        this._sheet = sheet;
-        sheet.connect('notify::open', () => this._updateHandle());
-        sheet.connect('notify::full', () => this._updateHandle());
-        this._updateHandle();
-    }
-
-    // what the handle does next
-    _updateHandle() {
-        const {open, full} = this._sheet;
-
-        this._handleButton.update_property(
-            [Gtk.AccessibleProperty.LABEL],
-            [!open ? _("Show Details") :
-             !full && this._sheet.can_grow ? _("Show in Full Height") :
-                                             _("Hide Details")]);
+        this._handle.sheet = sheet;
     }
 
     get canGoBack() {
@@ -177,7 +148,7 @@ export class SheetBar extends Gtk.Box {
 
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/sheet-bar.ui',
-    InternalChildren: [ 'handleButton', 'titles', 'title', 'subtitle',
+    InternalChildren: [ 'handle', 'titles', 'title', 'subtitle',
                         'searchButton', 'closeButton', 'backButton', 'buttons' ],
     Signals: {
         // the button to dismiss the place or the route was clicked

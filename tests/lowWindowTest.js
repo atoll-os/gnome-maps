@@ -7,17 +7,22 @@ const JsUnit = imports.jsUnit;
 globalThis.windowSize = [780, 360];
 
 const {application, LATITUDE, LONGITUDE, drive, mapView, newPlace, planRoute, run,
-       settled, showRoute, window} = await import('./windowUtils.js');
+       settled, showRoute, wait, window} = await import('./windowUtils.js');
 
 // a phone has no buttons for the window
 window.get_settings().gtk_decoration_layout = ':';
 
-function assertLayout(comment) {
+function assertLayoutWidth(comment) {
     const [width] = window.content.measure(Gtk.Orientation.HORIZONTAL, -1);
+
+    JsUnit.assertTrue(`${comment}: ${width} px wide`, width <= 780);
+}
+
+function assertLayout(comment) {
     const {origin, size} = window._controls.compute_bounds(window)[1];
 
     JsUnit.assertFalse(`${comment}: sidebar`, application.adaptive_mode);
-    JsUnit.assertTrue(`${comment}: ${width} px wide`, width <= 780);
+    assertLayoutWidth(comment);
     // the buttons on the map were below the edge of the screen
     JsUnit.assertTrue(`${comment}: ${origin.y + size.height} px high`,
                       origin.y + size.height <= 360);
@@ -47,6 +52,30 @@ const tests = {
         try {
             await settled();
             await assertAll('large text');
+
+            // the hint in the search is all there
+            const entry = window._searchBar;
+            const [hint] = entry.create_pango_layout(entry.placeholder_text)
+                                .get_pixel_size();
+            const text = [...entry].find(child => child instanceof Gtk.Text);
+
+            JsUnit.assertTrue(`${text.get_width()} px for ${hint} px`,
+                              text.get_width() >= hint);
+
+            // the sidebar goes away at the start, and needs no room meanwhile
+            planRoute();
+            drive(LATITUDE, LONGITUDE);
+            await settled();
+            JsUnit.assertTrue(window.splitView.show_sidebar);
+            window.activate_action('toggle-navigation', null);
+            assertLayoutWidth('start');
+            await wait(100);
+            assertLayoutWidth('while it moves');
+            await settled();
+            window.activate_action('toggle-navigation', null);
+            await settled();
+            JsUnit.assertTrue('back', window.splitView.show_sidebar &&
+                                      !window.splitView.collapsed);
         } finally {
             settings.gtk_xft_dpi = dpi;
         }
@@ -83,6 +112,33 @@ const tests = {
         JsUnit.assertTrue('search', window._headerBar.visible);
         JsUnit.assertTrue('route', mapView.routeShowing);
         JsUnit.assertFalse('banner', window._navigationBanner.visible);
+    },
+
+    // turned upright and back, the planner does not cover the map
+    async turnWhileNavigating() {
+        planRoute();
+        drive(LATITUDE, LONGITUDE);
+        window.closeAuxillary();
+        window.splitView.show_sidebar = true;
+        await settled();
+        window.activate_action('toggle-navigation', null);
+        await settled();
+
+        // what the breakpoints do; the window does not turn without a shell
+        window._onLowChanged(false);
+        window._onBreakpointApplied();
+        await settled();
+        JsUnit.assertFalse('planner', window._bottomSheet.open);
+        JsUnit.assertFalse(window._bottomSheet.reveal_bottom_bar);
+        window._onBreakpointUnapplied();
+        window._onLowChanged(true);
+        // back in the popover, as visible as before the sheet
+        JsUnit.assertTrue('results', window._searchBar.popover._stack.visible);
+        await settled();
+        JsUnit.assertFalse('sidebar', window.splitView.show_sidebar);
+        window.activate_action('toggle-navigation', null);
+        await settled();
+        JsUnit.assertTrue('planner is back', window.splitView.show_sidebar);
     },
 
     async buttonsForFingers() {

@@ -29,7 +29,7 @@ with stored tiles of a public place (the harbour of Bergen) and an invented rout
 | The map stays bright and usable up to half of the window, its buttons and scale move with the sheet | not modal | - |
 | Place and route are shown in the part of the map that is not covered | `MapView.coveredHeight` | - |
 | Search entry, main menu and the other buttons at the bottom; the top bar only if the window has buttons | libadwaita | Ctrl+F |
-| Results and categories in a sheet above the entry, at most half of the window | `AdwBottomSheet` | tap on the map, Escape |
+| Results and categories in a sheet above the entry, at half of the window or in full height | `DetentSheet` | its handle, tap on the map, Escape |
 | Search while a place or a route is shown; it comes back when nothing is chosen | button in the bar | Ctrl+F |
 | Before the first letter: favourites, the places viewed last, categories nearby; the star shows only the favourites | the same sheet | - |
 | Long press: shows the place there, its bar has the rest | - | main menu "Show Place at Map Center", Menu key, Shift+F10 |
@@ -94,5 +94,3 @@ The store never wrote down which place was viewed last, as it called a function 
 - North stays at the top during the navigation.
 - GraphHopper's answer has no lanes, no speed limits and no traffic, and no short texts to speak.
 - espeak-ng is easy to understand but sounds like a machine.
-- The results of the search are still in an `AdwBottomSheet` with one height.
-- At 150 % text on its side the search entry shows only the start of its hint.

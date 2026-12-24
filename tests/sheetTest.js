@@ -219,7 +219,7 @@ const tests = {
     },
 
     async withoutADrag() {
-        const {_handleButton: handle} = bar;
+        const {_handle: handle} = bar;
 
         await showPlace();
         for (const [open, full] of [[true, false], [true, true], [false, false]]) {
@@ -262,7 +262,7 @@ const tests = {
         await settled();
         JsUnit.assertFalse(sheet.can_grow);
         JsUnit.assertTrue(sheet.sheet_height < sheet.get_height() / 2);
-        bar._handleButton.emit('clicked');
+        bar._handle.emit('clicked');
         JsUnit.assertFalse(sheet.open);
     }
 };

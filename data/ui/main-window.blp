@@ -133,9 +133,9 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
             }
 
             // the results of a search on a narrow window
-            Adw.BottomSheet resultsSheet {
-              modal: false;
-              can-open: false;
+            $Gjs_DetentSheet resultsSheet {
+              hexpand: true;
+              vexpand: true;
 
               layout {
                 column: 0;
@@ -145,6 +145,8 @@ template $Gjs_MainWindow: Adw.ApplicationWindow {
               styles [
                 "search-results",
               ]
+
+              header: $Gjs_SheetHandle resultsHandle {};
 
               content: Overlay mapOverlay {
                 [overlay]

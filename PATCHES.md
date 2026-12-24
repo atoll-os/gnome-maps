@@ -37,7 +37,17 @@ to go upstream; offering one there is done by hand, not by an agent.
 | mapView: Show the place of a long press on a phone | Atoll | no | carried |
 | mainWindow: Give the map room while navigating | Atoll | no | carried |
 | Update German translation | Atoll | no | carried |
+| userLocationMarker: Correctly update accuracy circle | upstream 51.3, Marcus Lundblad | no | until Debian has 51.3 |
+| mapStyle: Re-order place layers | upstream 51.3, Marcus Lundblad | no | until Debian has 51.3 |
+| mapStyle: Sort place symbols based on rank | upstream 51.3, Marcus Lundblad | no | until Debian has 51.3 |
+| searchBar: Keep the favorites open | Atoll | no | carried |
+| mainWindow: Search results in three heights | Atoll | no, as above | carried |
+| mainWindow: Fit large text on its side | Atoll | no | carried |
 | docs: Describe Atoll's changes | Atoll | no | only for Atoll, not upstream |
+
+Upstream's `51.3` (21 November 2026) is not in Debian sid as of 24 December 2026, so there is no `atoll-51.3` yet. Its
+three changes to the code are taken as they are; what else it has are translations (Azerbaijani, Maori, Polish,
+Portuguese) and the release itself. When Debian has it, `atoll-51` is rebased onto it and these three go.
 
 What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md).
 

@@ -27,7 +27,7 @@ const JsUnit = imports.jsUnit;
 globalThis.windowSize = [360, 780];
 
 const {application, assertFits, getTop, isFocused, mapView, newPlace, pressKey,
-       run, settled, sheet, showRoute, window} =
+       run, settled, sheet, showRoute, wait, window} =
     await import('./windowUtils.js');
 const {Application} = await import('../src/application.js');
 
@@ -71,16 +71,61 @@ const tests = {
         JsUnit.assertTrue('half of the window',
                           window._resultsSheet.sheet_height > 300);
         // as when the on-screen keyboard makes the window lower
-        popover.sheetHeight = 240;
+        const limit = window._resultsSheet.half_limit;
+
+        window._resultsSheet.half_limit = 240;
         await settled();
         JsUnit.assertTrue('sheet got lower',
                           window._resultsSheet.sheet_height < 270);
+        window._resultsSheet.half_limit = limit;
 
         popover.list.get_row_at_index(1).activate();
         await settled();
         JsUnit.assertFalse(window._resultsSheet.open);
         JsUnit.assertEquals('Ergebnis 1', window._sheetBar._title.label);
         JsUnit.assertTrue(sheet.reveal_bottom_bar);
+    },
+
+    async resultsInFullHeight() {
+        const {_resultsSheet: results, _resultsHandle: handle} = window;
+        const {popover} = window._searchBar;
+        const {vadjustment} = popover._scrolledWindow;
+        const drag = async distances => {
+            const top = results.get_height() - results.sheet_height;
+
+            results._beginDrag(180, top + 80, true);
+            distances.forEach((y, i) => results._updateDrag(0, y, 1000 + i * 16));
+            results._endDrag(2000);
+            await settled();
+        };
+
+        search();
+        await settled();
+        const half = results.sheet_height;
+
+        // the list gets longer before it scrolls
+        await drag([-10, -100, -180]);
+        JsUnit.assertTrue('full', results.full);
+        JsUnit.assertTrue(`${results.sheet_height}`,
+                          results.sheet_height > half + 150);
+        JsUnit.assertEquals(0, vadjustment.value);
+        JsUnit.assertTrue('can scroll', vadjustment.upper > vadjustment.page_size);
+
+        await drag([10, 100, 230]);
+        JsUnit.assertTrue('half', results.open && !results.full);
+        await drag([10, 100, 380]);
+        JsUnit.assertFalse('closed', popover.isShowing);
+
+        // the same without a finger, and it starts at half height again
+        search();
+        await settled();
+        JsUnit.assertEquals(half, results.sheet_height);
+        handle.emit('clicked');
+        await settled();
+        JsUnit.assertTrue('full', results.full);
+        handle.emit('clicked');
+        await settled();
+        JsUnit.assertFalse('closed', popover.isShowing);
     },
 
     async suggestions() {
@@ -132,7 +177,11 @@ const tests = {
 
         window.activate_action('show-favorites', null);
         await settled();
+        // the entry tells late that it was emptied
+        await wait(300);
+        JsUnit.assertTrue('favorites', window._resultsSheet.open);
         JsUnit.assertEquals('Museum', names().join(' '));
+        JsUnit.assertTrue('focus', isFocused(window._resultsSheet));
         // no keyboard on the screen, there is nothing to type
         JsUnit.assertFalse(isFocused(window._searchBar));
         pressKey(window._resultsSheet, Gdk.KEY_Escape);
@@ -141,6 +190,7 @@ const tests = {
 
         placeStore.getPlaceItem(museum).isFavorite = false;
         window.activate_action('show-favorites', null);
+        await settled();
         JsUnit.assertTrue('says so', popover._noFavorites.get_mapped());
         window._endSearch();
         placeStore._removeIf(() => true);

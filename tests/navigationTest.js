@@ -268,6 +268,20 @@ const tests = {
         JsUnit.assertTrue(mode.following);
     },
 
+    // without a position the circle around it came back with the next zoom
+    async noAccuracyWithoutPosition() {
+        planRoute();
+        drive(LATITUDE, LONGITUDE, 100);
+        const marker = mapView._userLocation;
+
+        mapView.map.viewport.zoom_level = 16;
+        JsUnit.assertTrue('circle', marker._accuracyMarker.visible);
+        marker.visible = false;
+        mapView.map.viewport.zoom_level = 15.5;
+        JsUnit.assertFalse('no circle', marker._accuracyMarker.visible);
+        marker.visible = true;
+    },
+
     async newRouteKeepsMap() {
         start();
         go(1);

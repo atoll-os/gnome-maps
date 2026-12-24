@@ -78,9 +78,12 @@ export class SearchBar extends PlaceEntry {
     }
 
     _onSearchCleared() {
-        if (this.popover.isSheet && !this.text && this.get_focus_child())
-            this.popover.showSuggestions();
-        else
+        const {popover} = this;
+
+        if (popover.isSheet && !this.text && this.get_focus_child())
+            popover.showSuggestions();
+        // this comes late, the favorites can have been opened meanwhile
+        else if (!popover.isSheet || !popover.isShowingSuggestions)
             super._onSearchCleared();
     }
 

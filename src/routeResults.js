@@ -31,11 +31,11 @@ export class RouteResults extends Adw.Bin {
             this._stack.visible_child = this._details;
     }
 
-    get sheet() {
+    get body() {
         return this.child;
     }
 
-    set sheet(value) {
+    set body(value) {
         this.child = value;
     }
 
