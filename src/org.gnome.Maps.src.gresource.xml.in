@@ -39,6 +39,7 @@
     <file>color.js</file>
     <file>constants.js</file>
     <file>detentSheet.js</file>
+    <file>deletedItems.js</file>
     <file>downloads.js</file>
     <file>epaf.js</file>
     <file>exportViewDialog.js</file>

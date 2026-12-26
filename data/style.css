@@ -255,9 +255,15 @@ button.card.circular {
   margin-left: 54px;
 }
 
-/* above the bar with the place or the route, and its buttons */
-.narrow toastoverlay > toast {
-  margin-bottom: 150px;
+/* room for one word and a button with large text */
+toast {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+toast > button.text-button {
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .search-row {

@@ -404,6 +404,16 @@ export function normalizeString(string) {
     return normalized.replace(ACCENTS_REGEX, '');
 }
 
+/* keep the toasts of an overlay away from what is at its edges */
+export function setToastMargins(overlay, bottom, end = 0) {
+    for (const child of overlay) {
+        if (child.get_css_name() === 'toast') {
+            child.margin_bottom = bottom;
+            child.margin_end = end;
+        }
+    }
+}
+
 export function showToastInOverlay(message, overlay) {
     let toast = new Adw.Toast({
         title: message,
