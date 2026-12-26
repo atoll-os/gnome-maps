@@ -31,6 +31,7 @@ const {LATITUDE, LONGITUDE, application, assertFits, assertVisible, getY, mapVie
        newPlace, pressKey, run, settled, sheet, showRoute, until, window} =
     await import('./windowUtils.js');
 const {Application} = await import('../src/application.js');
+const {SendToDialog} = await import('../src/sendToDialog.js');
 
 function findEntry(widget) {
     for (const child of widget) {
@@ -60,6 +61,26 @@ function findSmall(widget, small) {
     }
 }
 
+// with normal and with large text
+async function assertDialogFits(dialog) {
+    const settings = window.get_settings();
+    const dpi = settings.gtk_xft_dpi;
+
+    try {
+        for (const scale of [1, 1.5]) {
+            settings.gtk_xft_dpi = scale * 96 * 1024;
+            await settled();
+
+            const [width] = dialog.child.measure(Gtk.Orientation.HORIZONTAL, -1);
+
+            JsUnit.assertTrue(`${width} px at ${scale}`, width <= 360);
+        }
+    } finally {
+        settings.gtk_xft_dpi = dpi;
+        dialog.force_close();
+    }
+}
+
 const tests = {
     async fitsNarrowWindow() {
         assertFits('normal text');
@@ -82,6 +103,33 @@ const tests = {
         } finally {
             settings.gtk_xft_dpi = dpi;
         }
+    },
+
+    async exportFitsNarrowWindow() {
+        window.activate_action('export-as-image', null);
+        await settled();
+
+        const dialog = window.visible_dialog;
+
+        // longer than the English words
+        dialog._cancelButton.label = 'Abbrechen';
+        dialog._exportButton.label = 'Exportieren';
+        await assertDialogFits(dialog);
+    },
+
+    async sendToFitsNarrowWindow() {
+        const dialog = new SendToDialog({ mapView, place: newPlace() });
+
+        dialog.present(window);
+        await settled();
+        dialog._cancelButton.label = 'Abbrechen';
+        dialog._copyButton.label = 'Kopieren';
+        dialog._emailButton.label = 'Senden an …';
+        dialog._weatherRow.visible = true;
+        dialog._weatherLabel.label = 'Musterhafen zu Wetter hinzufügen';
+        dialog._clocksRow.visible = true;
+        dialog._clocksLabel.label = 'Musterhafen zu Uhren hinzufügen';
+        await assertDialogFits(dialog);
     },
 
     async placeStartsSmall() {
