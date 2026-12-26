@@ -48,6 +48,12 @@ to go upstream; offering one there is done by hand, not by an agent.
 | mainWindow: Swipe a place away | Atoll | no, as above | carried |
 | searchBar: Give the sheet of results a title | Atoll | no | carried |
 | ui: Fit two dialogs into 360 px | Atoll | no | carried |
+| Add a toast that brings back what was deleted | Atoll | no | carried |
+| mainWindow: Undo clearing a route | Atoll | no | carried |
+| mapView: Undo removing a layer | Atoll | no | carried |
+| downloads: Undo removing a map | Atoll | no | carried |
+| tests: Undo on a phone | Atoll | no | carried |
+| Update German translation | Atoll | no | carried |
 | docs: Describe Atoll's changes | Atoll | no | only for Atoll, not upstream |
 
 Upstream's `51.3` (21 November 2026) is not in Debian sid as of 24 December 2026, so there is no `atoll-51.3` yet. Its
@@ -57,6 +63,6 @@ Portuguese) and the release itself. When Debian has it, `atoll-51` is rebased on
 What they change and why is in [docs/atoll-mobile.md](docs/atoll-mobile.md).
 
 `meson test` runs `tests/narrowWindowTest.js`, `tests/narrowSearchTest.js`, `tests/navigationTest.js`,
-`tests/navigatorTest.js`, `tests/headerButtonsTest.js`, `tests/sheetTest.js`, `tests/lowWindowTest.js` and `tests/wideWindowTest.js` if xvfb-run and
+`tests/navigatorTest.js`, `tests/headerButtonsTest.js`, `tests/sheetTest.js`, `tests/lowWindowTest.js`, `tests/undoTest.js` and `tests/wideWindowTest.js` if xvfb-run and
 dbus-run-session are installed. They use no network and make no sound. With `MAPS_TEST_PRIEL=no` they run without
 Priel.

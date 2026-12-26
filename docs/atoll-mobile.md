@@ -26,7 +26,8 @@ with stored tiles of a public place (the harbour of Bergen) and an invented rout
 | The sheet follows the finger; its content scrolls once the sheet cannot grow anymore | `DetentSheet` | - |
 | Closing the details keeps the bar and the place | `DetentSheet` | Escape |
 | Dismiss the place: swipe its bar down. There is no close button beside the handle | `DetentSheet` | Down on the handle, Escape |
-| Clear the route: a button with a trash can, a swipe leaves its bar. Nothing would bring it back | button in the bar | Escape |
+| Clear the route: a button with a trash can, a swipe leaves its bar | button in the bar | Escape |
+| Clear a route, remove a layer or a downloaded map: at once, and "Undo" brings it back, see below | `AdwToast` | - |
 | The map stays bright and usable up to half of the window, its buttons and scale move with the sheet | not modal | - |
 | Place and route are shown in the part of the map that is not covered | `MapView.coveredHeight` | - |
 | Search entry, main menu and the other buttons at the bottom; the top bar only if the window has buttons | libadwaita | Ctrl+F |
@@ -40,7 +41,7 @@ with stored tiles of a public place (the harbour of Bergen) and an invented rout
 | Route from or to a place, as a stop, copy its location, edit or add it | menu in the bar | Menu key |
 | Main menu, layers and the menu of a place are sheets | `PrielMenuSheet` | popovers without Priel |
 | On the map only location, zoom in, zoom out (north when it is rotated), 44 px | - | - |
-| Messages appear above the bar | CSS | - |
+| Messages appear above the buttons on the map, and move with the sheet | margins | - |
 | Results in the route planner below its entries, in the same sheet | `RouteResults` | Escape |
 
 Zoom stays on the map: pinching needs the second hand.
@@ -57,6 +58,25 @@ end.
 ([priel#29](https://github.com/atoll-os/priel/issues/29)). `src/detentSheet.js` fills the gap. It knows nothing about
 Maps and has the property names of `AdwBottomSheet` where they mean the same, so that it can go once there is one in
 the toolkit.
+
+## Undo
+
+`src/deletedItems.js` keeps what has been deleted while a toast offers to bring it back. All that is deleted meanwhile
+shares the toast ("2 removed"), its 5 seconds start again, and "Undo" brings back all of it. Its button works until the
+toast is off the screen, so nothing is final before that. Where the title does not fit beside the button, there is one
+word ("Removed").
+
+- **Route**: with its stops, the mode of transport, for transit also the time and the chosen itinerary. The routing
+  service is not asked again, unless it had not answered yet. As soon as another route is begun, the old one does not
+  come back. Navigation is not started again.
+- **Layer**: at its place in the list and on the map, and hidden if it was. The sheet or the popover with the layers
+  closes, as it would lie over the toast.
+- **Downloaded map**: there is no question first. It is out of the list at once, its download stops, and its tiles and
+  its entry on disk stay until the toast is gone or the preferences are closed. If Maps ends before, the entry goes
+  then, and the tiles at the next start: deleting them takes longer than an app has when it is closed.
+
+On a narrow window the toast is above the buttons on the map. On its side it is left of them, at the bottom. In the
+preferences it is above the bar with the pages.
 
 ## Priel
 
