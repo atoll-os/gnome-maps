@@ -975,6 +975,36 @@ msgstr "PNG"
 msgid "Unable to export view"
 msgstr "Ansicht kann nicht exportiert werden"
 
+#. Translators: %d things were deleted. There is little space for this
+#: src/deletedItems.js:175
+#, javascript-format
+msgid "%d removed"
+msgid_plural "%d removed"
+msgstr[0] "%d entfernt"
+msgstr[1] "%d entfernt"
+
+#: src/mainWindow.js:783
+msgid "Route cleared"
+msgstr "Route gelöscht"
+
+#. Translators: something was removed. There is little space for this
+#: src/mainWindow.js:784 src/mapView.js:852 src/preferencesDownloads.js:87
+msgid "Removed"
+msgstr "Entfernt"
+
+#. Translators: a layer or map was removed and %s is its name
+#: src/mapView.js:850 src/preferencesDownloads.js:86
+#, javascript-format
+msgid "“%s” removed"
+msgstr "»%s« entfernt"
+
+#: src/preferencesDownloads.js:105
+#, javascript-format
+msgid "%d map removed"
+msgid_plural "%d maps removed"
+msgstr[0] "%d Karte entfernt"
+msgstr[1] "%d Karten entfernt"
+
 #. Translators: a place has been unstarred and %s is its name
 #: src/favoriteListRow.js:43
 #, javascript-format
@@ -2301,14 +2331,6 @@ msgstr "Energiesparmodus aktiviert – Automatische Aktualisierungen pausiert"
 #, javascript-format
 msgid "Map #%s"
 msgstr "Karte #%s"
-
-#: src/preferencesDownloads.js:209
-msgid "Remove download?"
-msgstr "Download löschen?"
-
-#: src/preferencesDownloads.js:211
-msgid "Remove"
-msgstr "Entfernen"
 
 #: src/printLayout.js:215
 #, javascript-format
