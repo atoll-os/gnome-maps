@@ -45,6 +45,8 @@ export class PlacePopover extends SearchPopover {
 
         this._sheet = null;
         this._maxChars = maxChars;
+        this._onlyFavorites = false;
+        this._stack.connect('notify::visible-child', () => this.notify('title'));
 
         this.list.connect('row-activated', (list, row) => {
             if (row)
@@ -70,6 +72,15 @@ export class PlacePopover extends SearchPopover {
     get isShowingSuggestions() {
         return this._stack.visible_child === this._suggestions ||
                this._stack.visible_child === this._noFavorites;
+    }
+
+    // what a sheet with the content is about
+    get title() {
+        if (this.isShowingPoiBrowser)
+            return _("Explore Nearby Places");
+
+        return this.isShowingSuggestions && this._onlyFavorites ?
+               _("Starred Places") : _("Search");
     }
 
     _initSuggestions() {
@@ -111,7 +122,9 @@ export class PlacePopover extends SearchPopover {
 
         list.remove_all();
         this._exploreRow = null;
-        append(_("Starred Places"), placeStore.getFavorites());
+        // the title says it already
+        append(onlyFavorites ? null : _("Starred Places"),
+               placeStore.getFavorites());
         if (!onlyFavorites) {
             append(_("Recent"), placeStore.getRecent(MAX_RECENT));
             if (this._entry.canExplore) {
@@ -121,6 +134,9 @@ export class PlacePopover extends SearchPopover {
                 list.append(this._exploreRow);
             }
         }
+
+        this._onlyFavorites = onlyFavorites;
+        this.notify('title');
 
         const isEmpty = list.get_row_at_index(0) === null;
 
@@ -465,6 +481,10 @@ export class PlacePopover extends SearchPopover {
 }
 
 GObject.registerClass({
+    Properties: {
+        'title': GObject.ParamSpec.string('title', '', '',
+                                          GObject.ParamFlags.READABLE, '')
+    },
     Signals : {
         'selected' : { param_types: [ GObject.TYPE_OBJECT ] }
     },

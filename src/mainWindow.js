@@ -553,6 +553,9 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._sheetBar.connect('back', () => this._onBackButtonClicked());
         this._sheetBar.sheet = this._bottomSheet;
         this._resultsHandle.sheet = this._resultsSheet;
+        this._searchBar.popover.bind_property('title', this._resultsTitle,
+                                              'label',
+                                              GObject.BindingFlags.SYNC_CREATE);
         this._auxillaryView.stack.connect('notify::visible-child-name',
                                           () => this._updateSheetBar());
         this._mapView.connect('notify::routeShowing',
@@ -1333,6 +1336,7 @@ GObject.registerClass({
                         'sheetBar',
                         'resultsSheet',
                         'resultsHandle',
+                        'resultsTitle',
                         'bottomBars',
                         'searchRow',
                         'navigationBanner',
