@@ -857,6 +857,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._updateHeaderBar();
         this.lookup_action('show-map-center').enabled = true;
         this.add_css_class('narrow');
+        // the header bars in here and in every dialog, with Priel
+        this.add_css_class('priel-touch');
     }
 
     // following a route on a phone on its side
@@ -958,6 +960,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._updateNavigation();
         this.lookup_action('show-map-center').enabled = false;
         this.remove_css_class('narrow');
+        this.remove_css_class('priel-touch');
     }
 
     _saveWindowGeometry() {

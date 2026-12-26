@@ -31,6 +31,7 @@ import {Geoclue} from './geoclue.js';
 import * as GeocodeFactory from './geocode.js';
 import {Location} from './location.js';
 import {MainWindow} from './mainWindow.js';
+import {initStyle} from './menuSheet.js';
 import {OSMEdit} from './osmEdit.js';
 import {PlaceStore} from './placeStore.js';
 import {Navigator} from './navigator.js';
@@ -137,6 +138,7 @@ export class Application extends Adw.Application {
         super.vfunc_startup();
 
         Application.application = this;
+        initStyle();
         this._initServices();
 
         Utils.addActions(this, {

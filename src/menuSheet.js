@@ -35,6 +35,14 @@ if (pkg.priel) {
     }
 }
 
+/**
+ * Load the style classes of Priel. A header bar can be on the screen before
+ * the first of its widgets.
+ */
+export function initStyle() {
+    Priel?.init();
+}
+
 export const available = Priel !== null;
 
 /**
