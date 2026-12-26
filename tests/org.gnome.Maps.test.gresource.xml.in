@@ -19,6 +19,7 @@
     <file>placeZoomTest.js</file>
     <file>timeTest.js</file>
     <file>translationsTest.js</file>
+    <file>undoTest.js</file>
     <file>urisTest.js</file>
     <file>utilsTest.js</file>
     <file>wideWindowTest.js</file>

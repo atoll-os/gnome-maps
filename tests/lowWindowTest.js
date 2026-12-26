@@ -6,7 +6,7 @@ const JsUnit = imports.jsUnit;
 
 globalThis.windowSize = [780, 360];
 
-const {application, LATITUDE, LONGITUDE, drive, mapView, newPlace, planRoute, run,
+const {application, LATITUDE, LONGITUDE, drive, findToast, mapView, newPlace, planRoute, run,
        settled, showRoute, wait, window} = await import('./windowUtils.js');
 
 // a phone has no buttons for the window
@@ -38,7 +38,69 @@ async function assertAll(comment) {
     assertLayout(`${comment}, route`);
 }
 
+// it covers none of the buttons on the map, and is not cut
+function assertToast(comment) {
+    const toast = findToast(window);
+    const {origin, size} = toast.compute_bounds(window)[1];
+    const [title] = [...toast];
+
+    JsUnit.assertTrue(`${comment}: ${origin.x}, ${origin.y}`,
+                      origin.x >= 0 && origin.y >= 0 &&
+                      origin.y + size.height <= 360);
+    for (const button of window._controls) {
+        const {origin: start} = button.compute_bounds(window)[1];
+
+        // there is no button for the rotation if the map is not rotated
+        if (button.reveal_child !== false)
+            JsUnit.assertTrue(`${comment}: over ${button.icon_name}`,
+                              origin.x + size.width <= start.x);
+    }
+    JsUnit.assertFalse(`${comment}: cut`,
+                       title.child.get_layout().is_ellipsized());
+}
+
 const tests = {
+    async toastFits() {
+        const settings = window.get_settings();
+        const dpi = settings.gtk_xft_dpi;
+
+        try {
+            for (const scale of [1, 1.5]) {
+                settings.gtk_xft_dpi = scale * 96 * 1024;
+                showRoute();
+                await settled();
+                window.clearRoute();
+                await wait(400);
+                assertToast(`route ${scale}`);
+
+                for (const n of [10, 20, 30, 40, 60]) {
+                    window.deletedItems.finish();
+                    await wait(700);
+                    window.deletedItems.add({ title: 'n'.repeat(n),
+                                              shortTitle: 'Removed',
+                                              undo: () => {} });
+                    await wait(400);
+                    assertToast(`${n} letters ${scale}`);
+                }
+                window.deletedItems.finish();
+                await wait(700);
+
+                // one button more
+                mapView.map.viewport.rotation = 1;
+                window.deletedItems.add({ title: 'n'.repeat(30),
+                                          shortTitle: 'Removed',
+                                          undo: () => {} });
+                await wait(400);
+                assertToast(`rotated ${scale}`);
+                window.deletedItems.finish();
+                await wait(700);
+                mapView.map.viewport.rotation = 0;
+            }
+        } finally {
+            settings.gtk_xft_dpi = dpi;
+        }
+    },
+
     async fits() {
         JsUnit.assertTrue(window.get_height() <= 360);
         await assertAll('normal text');
