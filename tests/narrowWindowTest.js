@@ -31,6 +31,7 @@ const {LATITUDE, LONGITUDE, application, assertFits, assertVisible, getY, mapVie
        newPlace, pressKey, run, settled, sheet, showRoute, until, window} =
     await import('./windowUtils.js');
 const {Application} = await import('../src/application.js');
+const {SendToDialog} = await import('../src/sendToDialog.js');
 
 function findEntry(widget) {
     for (const child of widget) {
@@ -60,6 +61,26 @@ function findSmall(widget, small) {
     }
 }
 
+// with normal and with large text
+async function assertDialogFits(dialog) {
+    const settings = window.get_settings();
+    const dpi = settings.gtk_xft_dpi;
+
+    try {
+        for (const scale of [1, 1.5]) {
+            settings.gtk_xft_dpi = scale * 96 * 1024;
+            await settled();
+
+            const [width] = dialog.child.measure(Gtk.Orientation.HORIZONTAL, -1);
+
+            JsUnit.assertTrue(`${width} px at ${scale}`, width <= 360);
+        }
+    } finally {
+        settings.gtk_xft_dpi = dpi;
+        dialog.force_close();
+    }
+}
+
 const tests = {
     async fitsNarrowWindow() {
         assertFits('normal text');
@@ -82,6 +103,33 @@ const tests = {
         } finally {
             settings.gtk_xft_dpi = dpi;
         }
+    },
+
+    async exportFitsNarrowWindow() {
+        window.activate_action('export-as-image', null);
+        await settled();
+
+        const dialog = window.visible_dialog;
+
+        // longer than the English words
+        dialog._cancelButton.label = 'Abbrechen';
+        dialog._exportButton.label = 'Exportieren';
+        await assertDialogFits(dialog);
+    },
+
+    async sendToFitsNarrowWindow() {
+        const dialog = new SendToDialog({ mapView, place: newPlace() });
+
+        dialog.present(window);
+        await settled();
+        dialog._cancelButton.label = 'Abbrechen';
+        dialog._copyButton.label = 'Kopieren';
+        dialog._emailButton.label = 'Senden an …';
+        dialog._weatherRow.visible = true;
+        dialog._weatherLabel.label = 'Musterhafen zu Wetter hinzufügen';
+        dialog._clocksRow.visible = true;
+        dialog._clocksLabel.label = 'Musterhafen zu Uhren hinzufügen';
+        await assertDialogFits(dialog);
     },
 
     async placeStartsSmall() {
@@ -151,7 +199,7 @@ const tests = {
         JsUnit.assertEquals(place, application.selected_place);
         JsUnit.assertTrue(sheet.reveal_bottom_bar);
 
-        window._sheetBar._closeButton.emit('clicked');
+        pressKey(window._sheetBar._handle, Gdk.KEY_Down);
         await settled();
         JsUnit.assertNull(application.selected_place);
         JsUnit.assertFalse(sheet.reveal_bottom_bar);
@@ -178,7 +226,13 @@ const tests = {
                           sheet.bottom_bar_height >=
                           window._bottomBars.get_height());
 
-        window._sheetBar._closeButton.emit('clicked');
+        // not by accident
+        pressKey(window._sheetBar._handle, Gdk.KEY_Down);
+        await settled();
+        JsUnit.assertTrue('still there', mapView.routeShowing);
+        JsUnit.assertTrue(sheet.reveal_bottom_bar);
+
+        window._sheetBar._clearButton.emit('clicked');
         await settled();
         JsUnit.assertFalse(mapView.routeShowing);
         JsUnit.assertFalse(sheet.reveal_bottom_bar);
@@ -288,6 +342,45 @@ const tests = {
         await settled();
         JsUnit.assertEquals('Hafencafé',
             await open(window._sheetBar._buttons.child._moreButton));
+    },
+
+    async mainMenuWithoutShortcuts() {
+        const getActions = model => [...Array(model.get_n_items()).keys()]
+            .flatMap(i => {
+                const section = model.get_item_link(i, 'section');
+
+                return section ? getActions(section) :
+                       [model.get_item_attribute_value(i, 'action', null)
+                             .unpack()];
+            });
+        const narrow = getActions(window._bottomMenuButton.popover.menu_model);
+        const wide = getActions(window._mainMenuButton.popover.menu_model);
+
+        JsUnit.assertTrue('wide', wide.includes('app.shortcuts'));
+        JsUnit.assertEquals('narrow',
+            wide.filter(action => action !== 'app.shortcuts').join(),
+            narrow.join());
+    },
+
+    // the handle is enough to close a sheet
+    async noCloseButton() {
+        const icons = widget => [...widget].flatMap(
+            child => child instanceof Gtk.Button && child.get_mapped() ?
+                     [child.icon_name] : icons(child));
+        const assertIcons = (comment, expected) => JsUnit.assertEquals(
+            comment, expected,
+            icons(window._sheetBar._titles.get_parent()).join(' '));
+
+        mapView.showPlace(newPlace());
+        await settled();
+        JsUnit.assertTrue(window._sheetBar._handle.get_mapped());
+        assertIcons('place', 'system-search-symbolic');
+        window._openRoutePlanner();
+        await settled();
+        assertIcons('planner', '');
+        showRoute();
+        await settled();
+        assertIcons('route', 'system-search-symbolic user-trash-symbolic');
     },
 
     async buttonsForFingers() {

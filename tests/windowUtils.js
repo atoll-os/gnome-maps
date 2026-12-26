@@ -68,6 +68,8 @@ Application.settings.set('last-viewed-location', [LATITUDE, LONGITUDE]);
 Application.settings.set('speak-instructions', false);
 Application.settings.set('zoom-level', 15);
 Application.settings.set('window-size', SIZE);
+// the default, and keeps its size
+Application.settings.set('window-maximized', false);
 application.activate();
 
 export const window = application.mainWindow;

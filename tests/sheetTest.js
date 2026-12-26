@@ -7,7 +7,7 @@ const JsUnit = imports.jsUnit;
 
 globalThis.windowSize = [360, 780];
 
-const {LATITUDE, assertVisible, getTop, mapView, newPlace, pressKey, run,
+const {LATITUDE, application, assertVisible, getTop, mapView, newPlace, pressKey, run,
        settled, sheet, showRoute, until, wait, window} = await import('./windowUtils.js');
 
 const {NONE, CLAIMED, DENIED} = Gtk.EventSequenceState;
@@ -238,6 +238,80 @@ const tests = {
         await settled();
         // nothing that cannot be seen is read out or gets the focus
         JsUnit.assertFalse(window._auxillaryView.get_mapped());
+    },
+
+    async swipedAway() {
+        await showPlace();
+        const height = sheet.sheet_height;
+
+        // not far enough
+        move([10, 20, 40], { ms: 400 });
+        await settled();
+        assertNear('bar', height, sheet.sheet_height);
+        JsUnit.assertNotNull(application.selected_place);
+
+        // the first swipe leaves the bar, however long it is
+        sheet.open = true;
+        await settled();
+        move([10, 100, 500]);
+        await settled();
+        assertNear('bar again', height, sheet.sheet_height);
+        JsUnit.assertNotNull(application.selected_place);
+
+        // up and back again
+        move([-10, ...Array(9).fill(-100), -80, -60, -40]);
+        await settled();
+        assertNear('bar once more', height, sheet.sheet_height);
+        JsUnit.assertNotNull(application.selected_place);
+
+        const heights = move([10, 30, 60]);
+
+        JsUnit.assertTrue('follows', heights[2] < height - 40);
+        // what it is about stays until it is away
+        JsUnit.assertEquals('Hafencafé', bar._title.label);
+        await settled();
+        JsUnit.assertEquals(0, sheet.sheet_height);
+        JsUnit.assertNull(application.selected_place);
+        JsUnit.assertFalse(sheet.reveal_bottom_bar);
+
+        // slowly, too
+        await showPlace();
+        move([10, height - 10], { ms: 400 });
+        await settled();
+        JsUnit.assertNull(application.selected_place);
+    },
+
+    // back to a route, which only its button clears
+    async swipedAwayToTheRoute() {
+        showRoute();
+        await settled();
+        sheet.open = false;
+        await showPlace();
+        move([10, 30, 60]);
+        await settled();
+        await settled();
+        JsUnit.assertNull(application.selected_place);
+        JsUnit.assertTrue(bar._title.label.includes('19'));
+        assertNear('its bar', sheet.bottom_bar_height, sheet.sheet_height);
+        JsUnit.assertTrue(sheet.sheet_height > 60);
+        const {sheet_height: height} = sheet;
+
+        move([10, 30, 60]);
+        await settled();
+        JsUnit.assertTrue(mapView.routeShowing);
+        assertNear('stays', height, sheet.sheet_height);
+    },
+
+    // another place while the last one goes away
+    async nextPlaceStays() {
+        const next = newPlace(.002, 'Museum');
+
+        await showPlace();
+        move([10, 30, 60]);
+        mapView.showPlace(next);
+        await settled();
+        JsUnit.assertEquals(next, application.selected_place);
+        assertNear('bar', sheet.bottom_bar_height, sheet.sheet_height);
     },
 
     async mapKeepsItsMiddle() {

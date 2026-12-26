@@ -543,13 +543,19 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _initSheet() {
+        this._bottomMenuButton.menu_model = this._createNarrowMenu();
         setMenuSheet(this._bottomMenuButton, {
             getTitle: () => _("Main Menu") });
-        this._sheetBar.connect('dismissed', () => this._onSheetBarDismissed());
+        this._sheetBar.connect('cleared', () => this._onSheetBarDismissed());
+        this._bottomSheet.connect('dismissed',
+                                  () => this._onSheetBarDismissed());
         this._sheetBar.connect('search', () => this._onFindActivate());
         this._sheetBar.connect('back', () => this._onBackButtonClicked());
         this._sheetBar.sheet = this._bottomSheet;
         this._resultsHandle.sheet = this._resultsSheet;
+        this._searchBar.popover.bind_property('title', this._resultsTitle,
+                                              'label',
+                                              GObject.BindingFlags.SYNC_CREATE);
         this._auxillaryView.stack.connect('notify::visible-child-name',
                                           () => this._updateSheetBar());
         this._mapView.connect('notify::routeShowing',
@@ -599,12 +605,37 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._bottomSheet.header.add_controller(keyController);
     }
 
+    // the main menu without the shortcuts, which nobody can press on a phone
+    _createNarrowMenu() {
+        const menu = new Gio.Menu();
+        const model = this._mainMenuButton.menu_model;
+
+        for (let i = 0; i < model.get_n_items(); i++) {
+            const section = new Gio.Menu();
+            const items = model.get_item_link(i, Gio.MENU_LINK_SECTION);
+
+            for (let j = 0; j < items.get_n_items(); j++) {
+                const action =
+                    items.get_item_attribute_value(j, Gio.MENU_ATTRIBUTE_ACTION,
+                                                   null);
+
+                if (action?.unpack() !== 'app.shortcuts')
+                    section.append_item(Gio.MenuItem.new_from_model(items, j));
+            }
+            menu.append_section(null, section);
+        }
+
+        return menu;
+    }
+
     // show what the sheet is about in the bar that is left when it is closed
     _updateSheetBar() {
         const {route, plan} = Application.routingDelegator;
         const showing = this._auxillaryView.stack.visible_child_name;
         let reveal = true;
 
+        // a route is cleared with its button, it would be lost by accident
+        this._bottomSheet.dismissible = showing === 'placeView';
         this._sheetBar.canGoBack = showing !== 'placeView' &&
                                    this._hasBackTarget();
         if (showing === 'placeView') {
@@ -833,6 +864,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._updateHeaderBar();
         this.lookup_action('show-map-center').enabled = true;
         this.add_css_class('narrow');
+        // the header bars in here and in every dialog, with Priel
+        this.add_css_class('priel-touch');
     }
 
     // following a route on a phone on its side
@@ -934,6 +967,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._updateNavigation();
         this.lookup_action('show-map-center').enabled = false;
         this.remove_css_class('narrow');
+        this.remove_css_class('priel-touch');
     }
 
     _saveWindowGeometry() {
@@ -1139,8 +1173,9 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._updateSheetBar();
         if (!this.application.adaptive_mode)
             this.splitView.show_sidebar = true;
-        else if (expand)
-            this._bottomSheet.open = true;
+        else
+            // also when it is there, it can be on its way out
+            this._bottomSheet.open = expand || this._bottomSheet.open;
     }
 
     closeAuxillary() {
@@ -1301,6 +1336,7 @@ GObject.registerClass({
                         'sheetBar',
                         'resultsSheet',
                         'resultsHandle',
+                        'resultsTitle',
                         'bottomBars',
                         'searchRow',
                         'navigationBanner',

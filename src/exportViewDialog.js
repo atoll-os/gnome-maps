@@ -26,6 +26,9 @@ import Graphene from 'gi://Graphene';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 
+// the margins and the frame on both sides of the preview
+const _PREVIEW_BORDER = 14;
+
 export class ExportViewDialog extends Adw.Dialog {
 
     static Response = {
@@ -72,7 +75,7 @@ export class ExportViewDialog extends Adw.Dialog {
     }
 
     _setupPreviewArea() {
-        this._previewArea.pixel_size = this.content_width;
+        this._previewArea.pixel_size = this.content_width - _PREVIEW_BORDER;
         this._previewArea.paintable = this._paintable;
     }
 

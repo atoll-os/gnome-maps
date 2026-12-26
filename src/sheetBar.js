@@ -37,7 +37,7 @@ export class SheetBar extends Gtk.Box {
     constructor(params) {
         super(params);
 
-        this._closeButton.connect('clicked', () => this.emit('dismissed'));
+        this._clearButton.connect('clicked', () => this.emit('cleared'));
         this._searchButton.connect('clicked', () => this.emit('search'));
         this._backButton.connect('clicked', () => this.emit('back'));
 
@@ -83,7 +83,7 @@ export class SheetBar extends Gtk.Box {
 
         this._buttons.visible = true;
         this._searchButton.visible = true;
-        this._closeButton.tooltip_text = _("Close");
+        this._clearButton.visible = false;
         this._updatePlace();
     }
 
@@ -92,7 +92,7 @@ export class SheetBar extends Gtk.Box {
         this._buttons.child = this._createRouteButtons(canNavigate);
         this._buttons.visible = true;
         this._searchButton.visible = true;
-        this._closeButton.tooltip_text = _("Clear Current Route");
+        this._clearButton.visible = true;
         this._setLabels(duration, details);
     }
 
@@ -103,7 +103,7 @@ export class SheetBar extends Gtk.Box {
         this._buttons.visible = false;
         // the entries of the planner search
         this._searchButton.visible = false;
-        this._closeButton.tooltip_text = _("Close");
+        this._clearButton.visible = false;
         this._setLabels(_("Route Planner"), '');
     }
 
@@ -149,10 +149,10 @@ export class SheetBar extends Gtk.Box {
 GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/sheet-bar.ui',
     InternalChildren: [ 'handle', 'titles', 'title', 'subtitle',
-                        'searchButton', 'closeButton', 'backButton', 'buttons' ],
+                        'searchButton', 'clearButton', 'backButton', 'buttons' ],
     Signals: {
-        // the button to dismiss the place or the route was clicked
-        'dismissed': {},
+        // the button to clear the route was clicked
+        'cleared': {},
         'search': {},
         // the button to go back from the route to the place was clicked
         'back': {}

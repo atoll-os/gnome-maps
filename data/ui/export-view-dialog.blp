@@ -12,6 +12,8 @@ template $Gjs_ExportViewDialog: Adw.Dialog {
     Adw.HeaderBar {
       show-start-title-buttons: false;
       show-end-title-buttons: false;
+      // no room between the buttons in many languages
+      show-title: false;
 
       [start]
       Button cancelButton {

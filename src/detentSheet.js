@@ -59,6 +59,8 @@ export class DetentSheet extends Gtk.Widget {
         this._open = false;
         this._full = false;
         this._revealBottomBar = false;
+        this._dismissible = false;
+        this._dismissing = false;
         // the height now, and what moves it
         this._height = 0;
         this._drag = null;
@@ -180,6 +182,17 @@ export class DetentSheet extends Gtk.Widget {
             this._moveTo();
     }
 
+    /* whether a swipe takes the header away, too. Only one that starts when
+     * nothing else is shown: the header is where any other one ends
+     */
+    get dismissible() {
+        return this._dismissible;
+    }
+
+    set dismissible(value) {
+        this._dismissible = value;
+    }
+
     // the height now, also while it moves
     get sheet_height() {
         return this._height;
@@ -193,7 +206,7 @@ export class DetentSheet extends Gtk.Widget {
 
     // the height it will have when it does not move anymore
     get target_height() {
-        return this._getHeight(this._open, this._full);
+        return this._dismissing ? 0 : this._getHeight(this._open, this._full);
     }
 
     // the target, but what a sheet in full height would have at half
@@ -230,7 +243,9 @@ export class DetentSheet extends Gtk.Widget {
 
     // one height up or down
     step(up) {
-        if (!up)
+        if (!up && !this._open && this._dismissible)
+            this._dismiss();
+        else if (!up)
             this._setState(this._full && this.can_grow, false);
         else if (!this._open)
             this.open = true;
@@ -268,9 +283,15 @@ export class DetentSheet extends Gtk.Widget {
         return natural;
     }
 
+    _dismiss(velocity = 0) {
+        this._dismissing = true;
+        this._moveTo(velocity);
+    }
+
     _setState(open, full) {
         const [wasOpen, wasFull] = [this._open, this._full];
 
+        this._dismissing = false;
         this._open = open;
         this._full = full;
         if (!this._drag)
@@ -330,6 +351,14 @@ export class DetentSheet extends Gtk.Widget {
         if (this._body)
             this._body.visible = this._open;
         this.queue_resize();
+
+        if (this._dismissing) {
+            this._dismissing = false;
+            this.emit('dismissed');
+            // the header comes back if there is something else to show
+            if (!this._animation)
+                this._moveTo();
+        }
     }
 
     _setHeight(height) {
@@ -425,12 +454,15 @@ export class DetentSheet extends Gtk.Widget {
                 scrolledWindow = widget;
         }
 
+        const canDismiss = this._dismissible && !this._open;
+
+        this._dismissing = false;
         this._drag = { adjustment: scrolledWindow?.vadjustment ?? null,
                        claimed: false,
                        samples: [],
                        height: this._height,
                        offset: 0,
-                       low: this._getHeight(false, false),
+                       low: canDismiss ? 0 : this._getHeight(false, false),
                        high: this._getHeight(true, true) };
 
         // caught while it moves
@@ -502,6 +534,17 @@ export class DetentSheet extends Gtk.Widget {
         // a finger that rests before it is lifted has no velocity
         const velocity = duration > 0 && time - last.time < VELOCITY_TIME ?
                          (last.height - first.height) / duration : 0;
+
+        // below the header there is only one way to go
+        const barHeight = this._getHeight(false, false);
+
+        if (drag.low < barHeight && this._height < barHeight &&
+            (velocity < -FLING_VELOCITY ||
+             (velocity <= FLING_VELOCITY && this._height < barHeight / 2))) {
+            this._dismiss(velocity * 1000);
+            return;
+        }
+
         const [open, full] = this._getStateFor(this._height, velocity);
 
         if (open !== this._open || full !== this._full) {
@@ -563,5 +606,9 @@ GObject.registerClass({
         'sheet-height': GObject.ParamSpec.double('sheet-height', '', '',
                                                  GObject.ParamFlags.READABLE,
                                                  0, GLib.MAXINT32, 0)
+    },
+    Signals: {
+        // the header went away with a swipe
+        'dismissed': {}
     }
 }, DetentSheet);

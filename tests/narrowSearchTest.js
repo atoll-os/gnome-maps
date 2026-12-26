@@ -27,7 +27,7 @@ const JsUnit = imports.jsUnit;
 globalThis.windowSize = [360, 780];
 
 const {application, assertFits, getTop, isFocused, mapView, newPlace, pressKey,
-       run, settled, sheet, showRoute, wait, window} =
+       run, settled, sheet, showRoute, until, wait, window} =
     await import('./windowUtils.js');
 const {Application} = await import('../src/application.js');
 
@@ -55,6 +55,7 @@ const tests = {
         const {popover} = window._searchBar;
 
         search();
+        await until('results', () => popover.list.get_height() > 0);
         await settled();
         JsUnit.assertTrue('sheet', window._resultsSheet.open);
         JsUnit.assertFalse('popover', popover.visible);
@@ -142,7 +143,7 @@ const tests = {
         // looked at again
         mapView.showPlace(cafe);
         await settled();
-        window._sheetBar._closeButton.emit('clicked');
+        sheet.step(false);
         await settled();
 
         window.activate_action('find', null);
@@ -172,7 +173,8 @@ const tests = {
         await settled();
         JsUnit.assertEquals('Mole', window._sheetBar._title.label);
         JsUnit.assertFalse(window._resultsSheet.open);
-        window._sheetBar._closeButton.emit('clicked');
+        sheet.step(false);
+        await settled();
         JsUnit.assertEquals('dismissed', '', window._searchBar.text);
 
         window.activate_action('show-favorites', null);
@@ -252,6 +254,41 @@ const tests = {
         JsUnit.assertTrue('still open', window._resultsSheet.open);
         JsUnit.assertTrue(getTop(popover._stack) - getTop(mapView) >
                           mapView.get_height() / 4);
+    },
+
+    async titles() {
+        const {placeStore} = Application;
+        const {_resultsTitle: title} = window;
+        const place = newPlace(0, 'Museum', true);
+
+        search();
+        await settled();
+        JsUnit.assertEquals('Search', title.label);
+        JsUnit.assertTrue(title.get_mapped());
+        // in the middle
+        const {origin, size} = title.compute_bounds(window.content)[1];
+
+        JsUnit.assertTrue(Math.abs(origin.x + size.width / 2 -
+                                   window.content.get_width() / 2) < 2);
+        window._endSearch();
+        window.activate_action('browse', null);
+        JsUnit.assertEquals('Explore Nearby Places', title.label);
+        window._endSearch();
+
+        placeStore.addPlace(place);
+        placeStore.getPlaceItem(place).isFavorite = true;
+        window.activate_action('show-favorites', null);
+        await settled();
+        JsUnit.assertEquals('Starred Places', title.label);
+        // not twice
+        const row = window._searchBar.popover._suggestionsListBox
+                          .get_row_at_index(0);
+
+        JsUnit.assertNull(row.get_header());
+        window._searchBar.popover.showSuggestions();
+        JsUnit.assertEquals('Search', title.label);
+        window._endSearch();
+        placeStore._removeIf(() => true);
     },
 
     async searchKeepsPlace() {

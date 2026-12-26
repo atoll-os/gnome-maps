@@ -25,10 +25,14 @@ with stored tiles of a public place (the harbour of Bergen) and an invented rout
 | Three heights: the bar, half of the window, as much as it needs up to the whole window; the bar stays the same in all of them | `DetentSheet` | tap or press the handle, Up and Down on it |
 | The sheet follows the finger; its content scrolls once the sheet cannot grow anymore | `DetentSheet` | - |
 | Closing the details keeps the bar and the place | `DetentSheet` | Escape |
-| Dismiss the place or the route | close button in the bar | Escape |
+| Dismiss the place: swipe its bar down. There is no close button beside the handle | `DetentSheet` | Down on the handle, Escape |
+| Clear the route: a button with a trash can, a swipe leaves its bar. Nothing would bring it back | button in the bar | Escape |
 | The map stays bright and usable up to half of the window, its buttons and scale move with the sheet | not modal | - |
 | Place and route are shown in the part of the map that is not covered | `MapView.coveredHeight` | - |
 | Search entry, main menu and the other buttons at the bottom; the top bar only if the window has buttons | libadwaita | Ctrl+F |
+| No "Keyboard Shortcuts" in the main menu | - | Ctrl+? |
+| Buttons in header bars, also those of dialogs, have 44 px for a finger and look the same | `priel-touch` | 34 px without Priel |
+| The sheet of the search has a title: "Search", "Starred Places" or "Explore Nearby Places" | - | - |
 | Results and categories in a sheet above the entry, at half of the window or in full height | `DetentSheet` | its handle, tap on the map, Escape |
 | Search while a place or a route is shown; it comes back when nothing is chosen | button in the bar | Ctrl+F |
 | Before the first letter: favourites, the places viewed last, categories nearby; the star shows only the favourites | the same sheet | - |
@@ -49,15 +53,20 @@ end.
 
 ## The sheet
 
-`AdwBottomSheet` is closed or open, and Priel 0.0.7 has no sheet that stays beside usable content at several heights
+`AdwBottomSheet` is closed or open, and Priel 0.0.9 has no sheet that stays beside usable content at several heights
 ([priel#29](https://github.com/atoll-os/priel/issues/29)). `src/detentSheet.js` fills the gap. It knows nothing about
 Maps and has the property names of `AdwBottomSheet` where they mean the same, so that it can go once there is one in
 the toolkit.
 
 ## Priel
 
-Optional: meson option `priel` (`auto`), `priel-0 >= 0.0.7`, loaded at run time by `src/menuSheet.js` only. A build
-without it has everything but the menus as sheets.
+Optional: meson option `priel` (`auto`), `priel-0 >= 0.0.9`, loaded at run time by `src/menuSheet.js` only. A build
+without it has everything but the menus as sheets and the larger buttons in header bars.
+
+The window itself has the class `priel-touch` while it is narrow, so every dialog in it follows, also one that is open
+while the window changes. `mainWindow.js` adds and removes it together with `narrow`. A setter of the breakpoint would
+replace all classes of the window, and remember the wrong ones
+([priel#60](https://github.com/atoll-os/priel/issues/60)).
 
 ## Navigation
 
