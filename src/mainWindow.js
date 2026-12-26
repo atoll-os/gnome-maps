@@ -543,6 +543,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _initSheet() {
+        this._bottomMenuButton.menu_model = this._createNarrowMenu();
         setMenuSheet(this._bottomMenuButton, {
             getTitle: () => _("Main Menu") });
         this._sheetBar.connect('dismissed', () => this._onSheetBarDismissed());
@@ -597,6 +598,29 @@ export class MainWindow extends Adw.ApplicationWindow {
             return true;
         });
         this._bottomSheet.header.add_controller(keyController);
+    }
+
+    // the main menu without the shortcuts, which nobody can press on a phone
+    _createNarrowMenu() {
+        const menu = new Gio.Menu();
+        const model = this._mainMenuButton.menu_model;
+
+        for (let i = 0; i < model.get_n_items(); i++) {
+            const section = new Gio.Menu();
+            const items = model.get_item_link(i, Gio.MENU_LINK_SECTION);
+
+            for (let j = 0; j < items.get_n_items(); j++) {
+                const action =
+                    items.get_item_attribute_value(j, Gio.MENU_ATTRIBUTE_ACTION,
+                                                   null);
+
+                if (action?.unpack() !== 'app.shortcuts')
+                    section.append_item(Gio.MenuItem.new_from_model(items, j));
+            }
+            menu.append_section(null, section);
+        }
+
+        return menu;
     }
 
     // show what the sheet is about in the bar that is left when it is closed

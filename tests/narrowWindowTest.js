@@ -290,6 +290,24 @@ const tests = {
             await open(window._sheetBar._buttons.child._moreButton));
     },
 
+    async mainMenuWithoutShortcuts() {
+        const getActions = model => [...Array(model.get_n_items()).keys()]
+            .flatMap(i => {
+                const section = model.get_item_link(i, 'section');
+
+                return section ? getActions(section) :
+                       [model.get_item_attribute_value(i, 'action', null)
+                             .unpack()];
+            });
+        const narrow = getActions(window._bottomMenuButton.popover.menu_model);
+        const wide = getActions(window._mainMenuButton.popover.menu_model);
+
+        JsUnit.assertTrue('wide', wide.includes('app.shortcuts'));
+        JsUnit.assertEquals('narrow',
+            wide.filter(action => action !== 'app.shortcuts').join(),
+            narrow.join());
+    },
+
     async buttonsForFingers() {
         const small = [];
 
