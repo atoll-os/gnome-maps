@@ -142,7 +142,7 @@ const tests = {
         // looked at again
         mapView.showPlace(cafe);
         await settled();
-        window._sheetBar._closeButton.emit('clicked');
+        sheet.step(false);
         await settled();
 
         window.activate_action('find', null);
@@ -172,7 +172,8 @@ const tests = {
         await settled();
         JsUnit.assertEquals('Mole', window._sheetBar._title.label);
         JsUnit.assertFalse(window._resultsSheet.open);
-        window._sheetBar._closeButton.emit('clicked');
+        sheet.step(false);
+        await settled();
         JsUnit.assertEquals('dismissed', '', window._searchBar.text);
 
         window.activate_action('show-favorites', null);

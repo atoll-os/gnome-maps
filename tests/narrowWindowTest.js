@@ -151,7 +151,7 @@ const tests = {
         JsUnit.assertEquals(place, application.selected_place);
         JsUnit.assertTrue(sheet.reveal_bottom_bar);
 
-        window._sheetBar._closeButton.emit('clicked');
+        pressKey(window._sheetBar._handle, Gdk.KEY_Down);
         await settled();
         JsUnit.assertNull(application.selected_place);
         JsUnit.assertFalse(sheet.reveal_bottom_bar);
@@ -178,7 +178,13 @@ const tests = {
                           sheet.bottom_bar_height >=
                           window._bottomBars.get_height());
 
-        window._sheetBar._closeButton.emit('clicked');
+        // not by accident
+        pressKey(window._sheetBar._handle, Gdk.KEY_Down);
+        await settled();
+        JsUnit.assertTrue('still there', mapView.routeShowing);
+        JsUnit.assertTrue(sheet.reveal_bottom_bar);
+
+        window._sheetBar._clearButton.emit('clicked');
         await settled();
         JsUnit.assertFalse(mapView.routeShowing);
         JsUnit.assertFalse(sheet.reveal_bottom_bar);
@@ -306,6 +312,27 @@ const tests = {
         JsUnit.assertEquals('narrow',
             wide.filter(action => action !== 'app.shortcuts').join(),
             narrow.join());
+    },
+
+    // the handle is enough to close a sheet
+    async noCloseButton() {
+        const icons = widget => [...widget].flatMap(
+            child => child instanceof Gtk.Button && child.get_mapped() ?
+                     [child.icon_name] : icons(child));
+        const assertIcons = (comment, expected) => JsUnit.assertEquals(
+            comment, expected,
+            icons(window._sheetBar._titles.get_parent()).join(' '));
+
+        mapView.showPlace(newPlace());
+        await settled();
+        JsUnit.assertTrue(window._sheetBar._handle.get_mapped());
+        assertIcons('place', 'system-search-symbolic');
+        window._openRoutePlanner();
+        await settled();
+        assertIcons('planner', '');
+        showRoute();
+        await settled();
+        assertIcons('route', 'system-search-symbolic user-trash-symbolic');
     },
 
     async buttonsForFingers() {

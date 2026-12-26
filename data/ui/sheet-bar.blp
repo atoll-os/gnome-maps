@@ -66,9 +66,12 @@ template $Gjs_SheetBar: Box {
       ]
     }
 
-    Button closeButton {
+    // a place goes away with a swipe, a route only with this
+    Button clearButton {
+      visible: false;
       valign: center;
-      icon-name: "window-close-symbolic";
+      tooltip-text: _("Clear Current Route");
+      icon-name: "user-trash-symbolic";
 
       styles [
         "circular",

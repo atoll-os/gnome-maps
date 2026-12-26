@@ -546,7 +546,9 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._bottomMenuButton.menu_model = this._createNarrowMenu();
         setMenuSheet(this._bottomMenuButton, {
             getTitle: () => _("Main Menu") });
-        this._sheetBar.connect('dismissed', () => this._onSheetBarDismissed());
+        this._sheetBar.connect('cleared', () => this._onSheetBarDismissed());
+        this._bottomSheet.connect('dismissed',
+                                  () => this._onSheetBarDismissed());
         this._sheetBar.connect('search', () => this._onFindActivate());
         this._sheetBar.connect('back', () => this._onBackButtonClicked());
         this._sheetBar.sheet = this._bottomSheet;
@@ -629,6 +631,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         const showing = this._auxillaryView.stack.visible_child_name;
         let reveal = true;
 
+        // a route is cleared with its button, it would be lost by accident
+        this._bottomSheet.dismissible = showing === 'placeView';
         this._sheetBar.canGoBack = showing !== 'placeView' &&
                                    this._hasBackTarget();
         if (showing === 'placeView') {
@@ -1166,8 +1170,9 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._updateSheetBar();
         if (!this.application.adaptive_mode)
             this.splitView.show_sidebar = true;
-        else if (expand)
-            this._bottomSheet.open = true;
+        else
+            // also when it is there, it can be on its way out
+            this._bottomSheet.open = expand || this._bottomSheet.open;
     }
 
     closeAuxillary() {
