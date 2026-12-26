@@ -350,6 +350,11 @@ export class RouteView extends Gtk.Box {
              * and so on */
         });
 
+        transitPlan.connect('itinerary-selected', (_plan, itinerary) => {
+            this._populateTransitItinerary(itinerary);
+            this._showTransitItineraryView();
+        });
+
         transitPlan.connect('no-more-results', () => {
             // set the "load more" row to indicate no more results
             let loadMoreRow;
@@ -361,6 +366,9 @@ export class RouteView extends Gtk.Box {
 
             loadMoreRow.showNoMore();
         });
+
+        this._query.connect('options-restored',
+                            () => this._transitOptionsPanel.showQuery());
 
         this._query.connect('run', () => {
             this._transitHeader.visible_child_name = 'options';
@@ -506,11 +514,7 @@ export class RouteView extends Gtk.Box {
     }
 
     _onItineraryActivated(itinerary) {
-        const plan = Application.routingDelegator.plan;
-
-        this._populateTransitItinerary(itinerary);
-        this._showTransitItineraryView();
-        plan.selectItinerary(itinerary);
+        Application.routingDelegator.plan.selectItinerary(itinerary);
     }
 
     _onMoreActivated(row) {

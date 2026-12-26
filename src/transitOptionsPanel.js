@@ -54,6 +54,31 @@ export class TransitOptionsPanel extends Gtk.Grid {
         this._lastOptions = new TransitOptions();
     }
 
+    // show what the query has, after reset() without the user
+    showQuery() {
+        const {time, date, arriveBy, transitOptions} = this._query;
+
+        this._timeSelected = time;
+        this._dateSelected = date;
+        this._lastOptions = transitOptions;
+
+        if (time) {
+            const [hours, minutes] = time.split(':').map(Number);
+            const value = new Date();
+
+            value.setHours(hours, minutes, 0, 0);
+            this._updateTransitTimeValue(value);
+        }
+        if (date) {
+            const [year, month, day] = date.split('-').map(Number);
+
+            this._updateTransitDateButton(
+                GLib.DateTime.new_local(year, month, day, 0, 0, 0));
+        }
+        if (time || date)
+            this._transitTimeOptionsDropDown.selected = arriveBy ? 2 : 1;
+    }
+
     _initTransitOptions() {
         this._transitTimeOptionsDropDown.connect('notify::selected',
             this._onTransitTimeOptionsDropDownSelected.bind(this));

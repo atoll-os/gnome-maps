@@ -1456,7 +1456,7 @@ export class MapView extends Gtk.Overlay {
     }
 
     _onClearRouteActivated() {
-        Application.routeQuery.reset();
+        this._mainWindow.clearRoute();
     }
 
     _onCopyLocationActivated() {

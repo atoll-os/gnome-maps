@@ -234,7 +234,9 @@ GObject.registerClass({
         'point-added': { param_types: [GObject.TYPE_OBJECT, GObject.TYPE_INT] },
         'point-removed': { param_types: [GObject.TYPE_OBJECT, GObject.TYPE_INT] },
         'run': { },
-        'cancel': {}
+        'cancel': {},
+        // the time, the date and the options for transit were set at once
+        'options-restored': {}
     },
     Properties: {
         'points': GObject.ParamSpec.object('points',

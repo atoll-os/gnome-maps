@@ -772,9 +772,44 @@ export class MainWindow extends Adw.ApplicationWindow {
             // its name
             this._searchBar.place = null;
         } else {
-            Application.routeQuery.reset();
+            this.clearRoute();
             this._bottomSheet.open = false;
         }
+    }
+
+    clearRoute() {
+        const {routeQuery, routingDelegator} = Application;
+        const hasPlaces = routeQuery.filledPoints.length > 0;
+        const state = routingDelegator.saveState();
+        const wasOpen = this._bottomSheet.open;
+
+        routeQuery.reset();
+        // the route itself, and the stops on its way
+        routingDelegator.reset();
+        if (!hasPlaces)
+            return;
+
+        const item = {
+            title:      _("Route cleared"),
+            shortTitle: _("Removed"),
+            undo:       () => {
+                routeQuery.disconnect(changedId);
+                routingDelegator.restoreState(state);
+                // a route that was only in the bar does not open the sheet
+                if (this.application.adaptive_mode && !wasOpen) {
+                    this._bottomSheet.open = false;
+                    this._mapView.map.grab_focus();
+                }
+            },
+            finish:     () => routeQuery.disconnect(changedId)
+        };
+        // another route has been started, do not replace that one
+        const changedId = routeQuery.connect('notify::points', () => {
+            if (routeQuery.filledPoints.length > 0)
+                this.deletedItems.drop(item);
+        });
+
+        this.deletedItems.add(item);
     }
 
     // tell the map how much of it is covered, and keep its buttons above that
