@@ -72,6 +72,25 @@ export class ZoomAndRotateControls extends Gtk.Box {
         this._revealer.reveal_child = rotation != 0;
     }
 
+    /* how far the buttons reach from the edge of a wider widget into it. The
+     * one for the rotation has its place there without being shown
+     */
+    getReach(target) {
+        const reaches = [...this].map(child => {
+            const [ok, bounds] = child.compute_bounds(target);
+
+            if (!ok || child === this._revealer && !child.reveal_child)
+                return 0;
+
+            const {origin, size} = bounds;
+
+            return Math.min(target.get_width() - origin.x,
+                            origin.x + size.width);
+        });
+
+        return Math.max(...reaches);
+    }
+
     get mapView() {
         return this._mapView;
     }

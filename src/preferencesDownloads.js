@@ -20,6 +20,8 @@
  * Author: James Westman <james@jwestman.net>
  */
 
+import gettext from "gettext";
+
 import Adw from "gi://Adw";
 import GLib from "gi://GLib";
 import GObject from "gi://GObject";
@@ -30,9 +32,21 @@ import Graphene from "gi://Graphene";
 import Shumate from "gi://Shumate";
 
 import { Application } from "./application.js";
+import { DeletedItems } from "./deletedItems.js";
 import { DownloadManager, DownloadArea } from "./downloads.js";
 import { PreferencesDownloadNew } from "./preferencesDownloadNew.js";
 import * as MapSource from "./mapSource.js";
+import * as Utils from "./utils.js";
+
+const ngettext = gettext.ngettext;
+
+function findDescendant(widget, type) {
+    for (const child of widget) {
+        const found = child instanceof type ? child : findDescendant(child, type);
+        if (found) return found;
+    }
+    return null;
+}
 
 export class PreferencesDownloads extends Adw.PreferencesPage {
     constructor(params) {
@@ -50,9 +64,7 @@ export class PreferencesDownloads extends Adw.PreferencesPage {
 
         this.downloads.connect("notify::progress", () => this.updateProgress());
         this.downloads.connect("error", (_downloads, message) => {
-            /* show a toast on the parent PreferencesDialog */
-            const toast = Adw.Toast.new(message);
-            this.get_ancestor(Adw.PreferencesDialog).add_toast(toast);
+            this.addToast(Adw.Toast.new(message));
         });
         this.updateProgress();
 
@@ -75,6 +87,51 @@ export class PreferencesDownloads extends Adw.PreferencesPage {
 
     get downloads() {
         return Application.downloads;
+    }
+
+    /**
+     * Removes an area, which the user can bring back for some seconds.
+     * @param {DownloadArea} area
+     * @param {string} name
+     */
+    withdrawArea(area, name) {
+        this.deletedItems.add({
+            title: _("“%s” removed").format(name),
+            shortTitle: _("Removed"),
+            undo: () => this.downloads.restoreArea(area),
+            finish: () => this.downloads.removeArea(area),
+        });
+        this.downloads.withdrawArea(area);
+    }
+
+    /** @type {DeletedItems} */
+    get deletedItems() {
+        if (!this._deletedItems) {
+            const dialog = this.get_ancestor(Adw.PreferencesDialog);
+
+            this._deletedItems = new DeletedItems({
+                widget: dialog,
+                addToast: (toast) => this.addToast(toast),
+                getSharedTitle: (n) =>
+                    ngettext("%d map removed", "%d maps removed", n).format(n),
+            });
+            /* The toast goes with the dialog. */
+            dialog.connect("closed", () => this._deletedItems.finish());
+        }
+        return this._deletedItems;
+    }
+
+    /**
+     * Shows a toast on the parent PreferencesDialog, above its bar with the pages.
+     * @param {Adw.Toast} toast
+     */
+    addToast(toast) {
+        const dialog = this.get_ancestor(Adw.PreferencesDialog);
+        dialog.add_toast(toast);
+
+        const overlay = findDescendant(dialog, Adw.ToastOverlay);
+        const bar = findDescendant(dialog, Adw.ViewSwitcherBar);
+        Utils.setToastMargins(overlay, bar?.reveal ? bar.get_height() : 0);
     }
 
     showAddPage() {
@@ -206,24 +263,7 @@ class PreferencesDownloadRow extends Adw.ExpanderRow {
     }
 
     delete() {
-        const dialog = Adw.AlertDialog.new(_("Remove download?"), null);
-        dialog.add_response("cancel", _("Cancel"));
-        dialog.add_response("remove", _("Remove"));
-        dialog.set_response_appearance(
-            "remove",
-            Adw.ResponseAppearance.DESTRUCTIVE
-        );
-        dialog.set_default_response("cancel");
-        dialog.set_close_response("cancel");
-
-        dialog
-            .choose(this.root, null)
-            .then((response) => {
-                if (response === "remove") {
-                    this.downloadArea.manager.removeArea(this.downloadArea);
-                }
-            })
-            .catch(logError);
+        this.get_ancestor(PreferencesDownloads).withdrawArea(this.downloadArea, this.title);
     }
 
     updateName() {

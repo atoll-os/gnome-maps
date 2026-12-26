@@ -846,6 +846,31 @@ export class MapView extends Gtk.Overlay {
         shapeLayer.unload();
         let i = this._findShapeLayerIndex(shapeLayer.file);
         this.shapeLayerStore.remove(i);
+
+        this._mainWindow.deletedItems.add({
+            // Translators: a layer or map was removed and %s is its name
+            title:      _("“%s” removed").format(shapeLayer.getName()),
+            // Translators: something was removed. There is little space for this
+            shortTitle: _("Removed"),
+            undo:       () => this._restoreShapeLayer(shapeLayer, i)
+        });
+    }
+
+    _restoreShapeLayer(shapeLayer, index) {
+        const store = this.shapeLayerStore;
+
+        // the same file has been opened again
+        if (this._findShapeLayerIndex(shapeLayer.file) > -1)
+            return;
+
+        store.insert(Math.min(index, store.get_n_items()), shapeLayer);
+        shapeLayer.restore();
+
+        // the ones after it are above it on the map
+        for (let i = index + 1; i < store.get_n_items(); i++) {
+            store.get_item(i).unload();
+            store.get_item(i).restore();
+        }
     }
 
     _findShapeLayerIndex(file) {
@@ -1456,7 +1481,7 @@ export class MapView extends Gtk.Overlay {
     }
 
     _onClearRouteActivated() {
-        Application.routeQuery.reset();
+        this._mainWindow.clearRoute();
     }
 
     _onCopyLocationActivated() {

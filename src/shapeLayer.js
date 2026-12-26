@@ -62,9 +62,14 @@ export class ShapeLayer extends GObject.Object {
         this._mapSource = new GeoJSONSource({ mapView: this._mapView,
                                               markerLayer: this._markerLayer,
                                               filename: this.getName() });
+        this._createOverlayLayer();
+    }
+
+    _createOverlayLayer() {
         this._overlayLayer =
             new Shumate.MapLayer({ map_source: this._mapSource,
-                                   viewport:   this._mapView.map.viewport });
+                                   viewport:   this._mapView.map.viewport,
+                                   visible:    this._visible });
         this._zoomId = this._mapView.map.viewport.connect('notify::zoom-level', () => {
             let oldOverlayLayer = this._overlayLayer;
 
@@ -108,14 +113,24 @@ export class ShapeLayer extends GObject.Object {
                 if (!status)
                     throw new Error(_("failed to load file"));
                 this._parseContent();
-                this._mapView.map.add_layer(this._markerLayer);
-                this._mapView.map.add_layer(this._overlayLayer);
+                this._addToMap();
             } catch (e) {
                 Utils.debug(e);
                 error = true;
             }
             callback(error, bbox, this);
         });
+    }
+
+    _addToMap() {
+        this._mapView.map.add_layer(this._markerLayer);
+        this._mapView.map.add_layer(this._overlayLayer);
+    }
+
+    // show it again after unload(), above the other layers
+    restore() {
+        this._createOverlayLayer();
+        this._addToMap();
     }
 
     _parseContent() {

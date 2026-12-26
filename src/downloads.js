@@ -62,12 +62,21 @@ export class DownloadManager extends GObject.Object {
             itemType: DownloadArea,
         });
 
+        /**
+         * @private
+         * Areas that are not shown anymore, but can still be brought back. Their files are kept.
+         * @type {{ area: DownloadArea, index: number, queued: boolean }[]}
+         */
+        this._withdrawn = [];
+
         this._downloadStore = null;
 
         /** @private For serializing tasks */
         this._downloadTaskRunning = false;
         /** @private @type {DownloadArea[]} */
         this._downloadQueue = [];
+        /** @private @type {DownloadArea[]} What is being downloaded because the user asked for it */
+        this._explicitDownload = [];
         /** @private */
         this._restartQueue = false;
         /** @private */
@@ -244,7 +253,7 @@ export class DownloadManager extends GObject.Object {
      */
     toJSON() {
         const areas = [];
-        for (const area of this.areas) {
+        for (const area of this.allAreas) {
             areas.push(area.toJSON());
         }
         return { areas };
@@ -270,10 +279,17 @@ export class DownloadManager extends GObject.Object {
         );
     }
 
-    /** If there is a save scheduled, save it now. */
+    /** If there is a save scheduled, save it now. Nobody can bring an area back anymore. */
     saveOnQuit() {
+        /* Their files are deleted by the next start, there is no time for that now. */
+        const removed = this._withdrawn.length > 0;
+        this._withdrawn = [];
+
         if (this._saveTimeout !== null) {
             GLib.source_remove(this._saveTimeout);
+            this._saveTimeout = null;
+            this.save();
+        } else if (removed) {
             this.save();
         }
     }
@@ -371,7 +387,7 @@ export class DownloadManager extends GObject.Object {
      */
     getUnusedId() {
         let max = 0;
-        for (const area of this._areas) {
+        for (const area of this.allAreas) {
             if (/^\d+$/.test(area.id)) {
                 max = Math.max(max, parseInt(area.id, 10));
             }
@@ -380,22 +396,80 @@ export class DownloadManager extends GObject.Object {
     }
 
     /**
-     * Removes an area from the index.
+     * @private
+     * The areas with those that can still be brought back, each at its position.
+     * @type {DownloadArea[]}
+     */
+    get allAreas() {
+        const areas = [...this._areas];
+        for (const { area, index } of [...this._withdrawn].reverse()) {
+            areas.splice(index, 0, area);
+        }
+        return areas;
+    }
+
+    /**
+     * Takes an area out of the list, but keeps its files until removeArea() is called.
+     * @param {DownloadArea} area
+     */
+    withdrawArea(area) {
+        const index = findIndexInModel(this._areas, (a) => a === area);
+        if (index === -1) return;
+
+        this._withdrawn.push({
+            area,
+            index,
+            queued: this._downloadQueue.includes(area) || this._explicitDownload.includes(area),
+        });
+        this._areas.remove(index);
+        this.stopDownload(area);
+    }
+
+    /**
+     * Brings back an area after withdrawArea().
+     * @param {DownloadArea} area
+     */
+    restoreArea(area) {
+        const withdrawn = this._withdrawn.find((w) => w.area === area);
+        if (!withdrawn) return;
+
+        this._withdrawn = this._withdrawn.filter((w) => w !== withdrawn);
+        this._areas.insert(Math.min(withdrawn.index, this._areas.get_n_items()), area);
+
+        if (withdrawn.queued) {
+            this.updateArea(area);
+        } else {
+            this.processQueue();
+        }
+    }
+
+    /**
+     * Removes an area from the index, and its files.
      * @param {DownloadArea} area
      */
     removeArea(area) {
         const idx = findIndexInModel(this._areas, (a) => a.id === area.id);
-        if (idx === -1) return;
-        this._areas.remove(idx);
-        this.scheduleSave();
+        if (idx !== -1) {
+            this._areas.remove(idx);
+        } else if (this._withdrawn.some((w) => w.area === area)) {
+            this._withdrawn = this._withdrawn.filter((w) => w.area !== area);
+        } else {
+            return;
+        }
 
+        this.scheduleSave();
+        this.stopDownload(area);
+    }
+
+    /** @private */
+    stopDownload(area) {
         /* If there is a download in progress, cancel it, because it might
            be downloading files for the area we're removing. */
         this._cancelQueue?.cancel();
 
         this._downloadQueue = this._downloadQueue.filter((a) => a !== area);
 
-        /* Restart the download queue without the removed area. This also deletes any files associated with the area. */
+        /* Restart the download queue without the area. This also deletes its files if it has been removed. */
         this.processQueue();
     }
 
@@ -469,7 +543,12 @@ export class DownloadManager extends GObject.Object {
                     if (this._downloadQueue.length > 0) {
                         const queue = this._downloadQueue;
                         this._downloadQueue = [];
-                        await this.doDownload(queue, true);
+                        this._explicitDownload = queue;
+                        try {
+                            await this.doDownload(queue, true);
+                        } finally {
+                            this._explicitDownload = [];
+                        }
                     }
                 } else {
                     await this.doDownload(this.areas, false);
@@ -501,7 +580,7 @@ export class DownloadManager extends GObject.Object {
      */
     async getUnneededFiles() {
         const needed = {};
-        for (const area of this._areas) {
+        for (const area of this.allAreas) {
             const tiles = area.getTiles();
             for (const tileset in tiles) {
                 needed[tileset] ??= new Set();

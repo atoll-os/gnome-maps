@@ -32,6 +32,7 @@ import Shumate from 'gi://Shumate';
 
 import {Application} from './application.js';
 import {AuxillaryView} from './auxillaryView.js';
+import {DeletedItems} from './deletedItems.js';
 import './detentSheet.js';
 import {ExportViewDialog} from './exportViewDialog.js';
 import * as Geoclue from './geoclue.js';
@@ -63,6 +64,9 @@ const _NAVIGATION_WIDTH = 320;
 const _NAVIGATION_MAX_WIDTH = 420;
 
 // space around the buttons on the map
+// the least that libadwaita gives a toast with a button, and its margin in that
+const _TOAST_WIDTH = 450;
+const _TOAST_MARGIN = 12;
 const _CONTROLS_MARGIN = 18;
 
 /* the results of a search take this part of the window at half height, also
@@ -149,8 +153,18 @@ export class MainWindow extends Adw.ApplicationWindow {
         });
     }
 
+    // what a toast can bring back
+    get deletedItems() {
+        this._deletedItems ??=
+            new DeletedItems({ widget:   this,
+                               getWidth: () => this._getToastPlace().width,
+                               addToast: toast => this.addToast(toast) });
+
+        return this._deletedItems;
+    }
+
     showToast(message) {
-        Utils.showToastInOverlay(message, this._overlay);
+        this.addToast(new Adw.Toast({ title: message }));
     }
 
     _toggleNavigation() {
@@ -262,6 +276,38 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     addToast(toast) {
         this._overlay.add_toast(toast);
+        this._placeToasts();
+    }
+
+    // where a toast covers none of the buttons on the map
+    _getToastPlace() {
+        const width = this._overlay.get_width();
+        const reach = this._controls.getReach(this._overlay);
+        const between = width + 2 * _TOAST_MARGIN - 2 * reach;
+
+        // above them, and with them above the sheet
+        if (this.application.adaptive_mode) {
+            const [ok, bounds] = this._mapView.compute_bounds(this._overlay);
+            const [, controlsHeight] =
+                this._controls.measure(Gtk.Orientation.VERTICAL, -1);
+
+            // that height has the margin already
+            return { width, end: 0,
+                     bottom: !ok ? 0 : this._overlay.get_height() -
+                                       bounds.origin.y - bounds.size.height +
+                                       controlsHeight };
+        }
+
+        // in the middle of the window, or of what is beside them
+        return between >= _TOAST_WIDTH ?
+               { width: between, end: 0, bottom: 0 } :
+               { width: width - reach, end: reach, bottom: 0 };
+    }
+
+    _placeToasts() {
+        const {bottom, end} = this._getToastPlace();
+
+        Utils.setToastMargins(this._overlay, bottom, end);
     }
 
     _createSearchBar() {
@@ -726,9 +772,44 @@ export class MainWindow extends Adw.ApplicationWindow {
             // its name
             this._searchBar.place = null;
         } else {
-            Application.routeQuery.reset();
+            this.clearRoute();
             this._bottomSheet.open = false;
         }
+    }
+
+    clearRoute() {
+        const {routeQuery, routingDelegator} = Application;
+        const hasPlaces = routeQuery.filledPoints.length > 0;
+        const state = routingDelegator.saveState();
+        const wasOpen = this._bottomSheet.open;
+
+        routeQuery.reset();
+        // the route itself, and the stops on its way
+        routingDelegator.reset();
+        if (!hasPlaces)
+            return;
+
+        const item = {
+            title:      _("Route cleared"),
+            shortTitle: _("Removed"),
+            undo:       () => {
+                routeQuery.disconnect(changedId);
+                routingDelegator.restoreState(state);
+                // a route that was only in the bar does not open the sheet
+                if (this.application.adaptive_mode && !wasOpen) {
+                    this._bottomSheet.open = false;
+                    this._mapView.map.grab_focus();
+                }
+            },
+            finish:     () => routeQuery.disconnect(changedId)
+        };
+        // another route has been started, do not replace that one
+        const changedId = routeQuery.connect('notify::points', () => {
+            if (routeQuery.filledPoints.length > 0)
+                this.deletedItems.drop(item);
+        });
+
+        this.deletedItems.add(item);
     }
 
     // tell the map how much of it is covered, and keep its buttons above that
@@ -772,6 +853,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     _setControlsOffset(offset) {
         this._controls.margin_bottom = _CONTROLS_MARGIN + offset;
         this._mapView.scaleOffset = offset;
+        this._placeToasts();
     }
 
     _onIsActiveChanged() {
@@ -1013,6 +1095,8 @@ export class MainWindow extends Adw.ApplicationWindow {
             GLib.source_remove(this._configureId);
             this._configureId = 0;
         }
+
+        this.deletedItems.finish();
 
         // always save geometry before quitting
         this._saveWindowGeometry();

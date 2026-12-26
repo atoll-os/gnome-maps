@@ -73,6 +73,58 @@ _assertArrayEquals(
     area.getTiles()["vector"]
 );
 
+/* An area that can be brought back keeps its files and its position */
+{
+    const saved = { load: () => null, save(json) { this.json = json; } };
+    const manager = new DownloadManager({ storage: saved });
+    manager.processQueue = () => {};
+    const bounds = new BoundingBox({ left: 5.3, top: 60.4, right: 5.31, bottom: 60.39 });
+    const other = new BoundingBox({ left: 9.9, top: 53.6, right: 9.91, bottom: 53.59 });
+    const [first, second, third] = [other, bounds, other].map((b, i) =>
+        manager.addArea(`Map ${i}`, b));
+    const names = () => [...manager.areas].map((a) => a.name).join();
+    manager._downloadStore = {
+        list_tilesets_async: async () => ["vector"],
+        list_tiles_async: async () => first.getTiles().vector.concat(second.getTiles().vector),
+    };
+    const unneeded = async () => (await manager.getUnneededFiles()).vector.length;
+    manager._downloadQueue = [];
+
+    manager.withdrawArea(second);
+    JsUnit.assertEquals("Map 0,Map 2", names());
+    JsUnit.assertEquals("its files are kept", 0, await unneeded());
+    manager.save();
+    JsUnit.assertEquals("a crash does not lose it", "Map 0,Map 1,Map 2",
+        saved.json.areas.map((a) => a.name).join());
+
+    manager.restoreArea(second);
+    JsUnit.assertEquals("Map 0,Map 1,Map 2", names());
+    JsUnit.assertEquals("nothing to download", 0, manager._downloadQueue.length);
+
+    /* it was still being downloaded */
+    manager._downloadQueue = [second];
+    manager.withdrawArea(first);
+    manager.withdrawArea(second);
+    JsUnit.assertEquals("no download for it", 0, manager._downloadQueue.length);
+    JsUnit.assertEquals("4", manager.addArea("Map 3", other).id);
+    manager._downloadQueue = [];
+    manager.restoreArea(second);
+    manager.restoreArea(first);
+    JsUnit.assertEquals("Map 0,Map 1,Map 2,Map 3", names());
+    JsUnit.assertTrue("goes on", manager._downloadQueue.includes(second));
+
+    manager.withdrawArea(second);
+    manager.removeArea(second);
+    manager.restoreArea(second);
+    JsUnit.assertEquals("gone for good", "Map 0,Map 2,Map 3", names());
+    JsUnit.assertTrue("so are its files", (await unneeded()) > 0);
+
+    manager.withdrawArea(third);
+    manager.saveOnQuit();
+    JsUnit.assertEquals("gone with the app", "Map 0,Map 3",
+        saved.json.areas.map((a) => a.name).join());
+}
+
 function _assertArrayEquals(arr1, arr2) {
     JsUnit.assertEquals(arr1.length, arr2.length);
     for (let i = 0; i < arr1.length; i++) {

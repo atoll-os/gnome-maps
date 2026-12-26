@@ -154,6 +154,17 @@ export function assertFits(comment) {
         throw new Error(`${comment}: ${minimum} px wide, ${widest(window.content)}`);
 }
 
+// the toast on top, if there is one
+export function findToast(widget) {
+    let found = null;
+
+    for (const child of widget)
+        found = (child.get_css_name() === 'toast' ? child : findToast(child)) ??
+                found;
+
+    return found;
+}
+
 export function pressKey(widget, keyval) {
     const controllers = widget.observe_controllers();
 
@@ -246,7 +257,9 @@ export function planRoute() {
 export async function reset() {
     Application.navigator.stop();
     window._endSearch();
+    window.deletedItems.finish();
     Application.routeQuery.reset();
+    Application.routingDelegator.reset();
     window.closeAuxillary();
     window._onAuxillaryClosed();
     mapView.map.viewport.rotation = 0;

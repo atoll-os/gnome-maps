@@ -23,6 +23,7 @@ import {GraphHopper} from './graphHopper.js';
 import {Transitous} from './transitous.js';
 import {Plan} from './transit/plan.js';
 import { Route } from './route.js';
+import {RouteQuery} from './routeQuery.js';
 import { StoredRoute } from './storedRoute.js';
 
 export class RoutingDelegator {
@@ -38,6 +39,11 @@ export class RoutingDelegator {
         this._query.connect('notify::points', this._onQueryChanged.bind(this));
         this._ignoreNextQueryChange = false;
         this._lastUsedRouter = null;
+
+        // whether the route or the plan is the answer to the current query
+        this._hasResult = false;
+        this._route.connect('update', () => this._hasResult = true);
+        this._plan.connect('update', () => this._hasResult = true);
     }
 
     get graphHopper() {
@@ -77,6 +83,8 @@ export class RoutingDelegator {
             return;
         }
 
+        this._hasResult = false;
+
         if (this._lastUsedRouter) {
             this._lastUsedRouter.cancelCurrentRequest();
         }
@@ -93,6 +101,62 @@ export class RoutingDelegator {
                 this._graphHopper.fetchRoute(this._query.filledPoints,
                                              this._query.transportation);
             }
+        }
+    }
+
+    /**
+     * Everything that restoreState() needs to bring back the query and its
+     * route.
+     */
+    saveState() {
+        const {points, transportation, time, date, arriveBy,
+               transitOptions} = this._query;
+        const {path, turnPoints, distance, time: duration, bbox} = this._route;
+        const {itineraries, selectedItinerary} = this._plan;
+
+        return { places: points.map(point => point.place),
+                 transportation, time, date, arriveBy, transitOptions,
+                 route: { path, turnPoints, distance, time: duration, bbox },
+                 itineraries, selectedItinerary,
+                 hasResult: this._hasResult };
+    }
+
+    /**
+     * Bring back what saveState() returned, without asking for the route
+     * again. That is only done if there was no answer yet.
+     */
+    restoreState(state) {
+        const query = this._query;
+        // this forgets the options for transit, so only if it is needed
+        const forgetsOptions = query.transportation !== state.transportation;
+
+        if (forgetsOptions)
+            query.transportation = state.transportation;
+
+        query.freeze_notify();
+        while (query.points.length > state.places.length)
+            query.removePoint(1);
+        while (query.points.length < state.places.length)
+            query.addPoint(query.points.length - 1);
+        state.places.forEach((place, i) => query.points[i].place = place);
+        query.date = state.date;
+        query.arriveBy = state.arriveBy;
+        query.transitOptions = state.transitOptions;
+        query.time = state.time;
+        if (forgetsOptions)
+            query.emit('options-restored');
+        this._ignoreNextQueryChange = state.hasResult;
+        query.thaw_notify();
+
+        if (!state.hasResult)
+            return;
+
+        if (state.transportation === RouteQuery.Transportation.TRANSIT) {
+            this._plan.update(state.itineraries);
+            if (state.selectedItinerary)
+                this._plan.selectItinerary(state.selectedItinerary);
+        } else {
+            this._route.update(state.route);
         }
     }
 
