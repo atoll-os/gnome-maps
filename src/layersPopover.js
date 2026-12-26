@@ -40,15 +40,18 @@ export class ShapeLayerRow extends Gtk.ListBoxRow {
         this._layerLabel.label = this.shapeLayer.getName();
         this._layerLabel.tooltip_text = this.shapeLayer.file.get_parse_name();
         this._visibleButton.connect('clicked', () => {
-            let image = this._visibleButton.get_child();
-
             this.shapeLayer.visible = !this.shapeLayer.visible;
-            this.activatable = this.shapeLayer.visible;
-            if (this.shapeLayer.visible)
-                image.icon_name = 'layer-visible-symbolic';
-            else
-                image.icon_name = 'layer-not-visible-symbolic';
+            this._updateVisible();
         });
+        // it can be hidden already
+        this._updateVisible();
+    }
+
+    _updateVisible() {
+        this.activatable = this.shapeLayer.visible;
+        this._visibleButton.icon_name =
+            this.shapeLayer.visible ? 'layer-visible-symbolic' :
+                                      'layer-not-visible-symbolic';
     }
 }
 
@@ -90,8 +93,11 @@ export class LayersPopover extends Gtk.PopoverMenu {
         list.bind_model(store, shapeLayer => {
             const row = new ShapeLayerRow({ shapeLayer });
 
-            row.closeButton.connect('clicked',
-                                    () => this._mapView.removeShapeLayer(shapeLayer));
+            row.closeButton.connect('clicked', () => {
+                // it covers the toast that can bring the layer back
+                sheet.close();
+                this._mapView.removeShapeLayer(shapeLayer);
+            });
 
             return row;
         });
@@ -114,6 +120,8 @@ export class LayersPopover extends Gtk.PopoverMenu {
         }
         if (numLayers <= 0)
             this._layersListBox.hide();
+        // a click on the toast would only close it
+        this.popdown();
     }
 
     _listBoxCreateWidget(shapeLayer) {
