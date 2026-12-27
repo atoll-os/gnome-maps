@@ -223,7 +223,7 @@ template $Gjs_RouteView: Box {
 
 Popover transitDisclaimerPopover {
   child: Grid {
-    Label {
+    Label disclaimerLabel {
       margin-top: 6;
       margin-bottom: 6;
       margin-start: 6;
@@ -255,34 +255,26 @@ Grid transitItineraryHeader {
     }
   }
 
-  Label transitItineraryTimeLabel {
+  // in two lines if large text needs it
+  Adw.WrapBox {
     margin-start: 6;
     margin-end: 6;
     margin-top: 6;
     margin-bottom: 6;
-    hexpand: false;
-    halign: start;
+    child-spacing: 12;
+    hexpand: true;
+    valign: center;
+
+    Label transitItineraryTimeLabel {}
+
+    Label transitItineraryDurationLabel {
+      styles [
+        "dimmed",
+      ]
+    }
 
     layout {
       column: 1;
-      row: 0;
-    }
-  }
-
-  Label transitItineraryDurationLabel {
-    margin-start: 6;
-    margin-end: 6;
-    margin-top: 6;
-    margin-bottom: 6;
-    hexpand: true;
-    halign: start;
-
-    styles [
-      "dimmed",
-    ]
-
-    layout {
-      column: 2;
       row: 0;
     }
   }

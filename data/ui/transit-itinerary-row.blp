@@ -10,34 +10,28 @@ template $Gjs_TransitItineraryRow: ListBoxRow {
     column-spacing: 6;
     row-spacing: 6;
 
-    Label timeLabel {
-      hexpand: false;
-      vexpand: false;
-      halign: start;
+    // in two lines if large text needs it
+    Adw.WrapBox {
+      hexpand: true;
+      child-spacing: 6;
 
-      styles [
-        "numeric",
-      ]
+      Label timeLabel {
+        styles [
+          "numeric",
+        ]
+      }
+
+      Label durationLabel {
+        styles [
+          "dimmed",
+          "numeric",
+        ]
+      }
 
       layout {
         row: 0;
         column: 0;
-      }
-    }
-
-    Label durationLabel {
-      hexpand: true;
-      vexpand: true;
-      halign: start;
-
-      styles [
-        "dimmed",
-        "numeric",
-      ]
-
-      layout {
-        row: 0;
-        column: 1;
+        column-span: 2;
       }
     }
 

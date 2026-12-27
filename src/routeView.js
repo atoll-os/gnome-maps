@@ -46,6 +46,9 @@ const ID_CAR = 'car';
 const ID_BIKE = 'bike';
 const ID_TRANSIT = 'transit';
 
+// how wide the text about the timetables is at most on a phone, in characters
+const DISCLAIMER_CHARS = 24;
+
 export class RouteView extends Gtk.Box {
 
     constructor({ mapView, ...params }) {
@@ -247,6 +250,19 @@ export class RouteView extends Gtk.Box {
 
         this._initRouteDragAndDrop(routeEntry);
         this._setResultsBelow(routeEntry, this._resultsBelow);
+    }
+
+    // on a phone, upright and on its side
+    set isSmall(value) {
+        this.scrollsAsOne = value;
+        this._transitOptionsPanel.twoRows = value;
+
+        // the lines of the text are longer than a phone is wide
+        this._disclaimerText ??= this._disclaimerLabel.label;
+        this._disclaimerLabel.label = !value ? this._disclaimerText :
+            this._disclaimerText.replace(/([^.])\n/g, '$1 ');
+        this._disclaimerLabel.wrap = value;
+        this._disclaimerLabel.max_width_chars = value ? DISCLAIMER_CHARS : -1;
     }
 
     /* scroll all of the view, and not only the instructions, where there is
@@ -675,6 +691,7 @@ GObject.registerClass({
     Template: 'resource:///org/gnome/Maps/ui/route-view.ui',
     InternalChildren: [ 'details',
                         'detailsStack',
+                        'disclaimerLabel',
                         'distanceInfo',
                         'routeInfo',
                         'entryList',

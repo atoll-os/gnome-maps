@@ -7,7 +7,7 @@ const JsUnit = imports.jsUnit;
 globalThis.windowSize = [780, 360];
 
 const {application, LATITUDE, LONGITUDE, drive, findToast, mapView, newPlace, planRoute, run,
-       settled, showRoute, wait, window} = await import('./windowUtils.js');
+       planTransit, settled, showRoute, wait, window} = await import('./windowUtils.js');
 
 // a phone has no buttons for the window
 window.get_settings().gtk_decoration_layout = ':';
@@ -60,6 +60,30 @@ function assertToast(comment) {
 }
 
 const tests = {
+    // the sidebar is 360 px wide, and wider only with large text
+    async transitPlannerFits() {
+        const settings = window.get_settings();
+        const dpi = settings.gtk_xft_dpi;
+        const {routeView} = window._auxillaryView;
+        const {child} = routeView._disclaimerLabel.get_ancestor(Gtk.Popover);
+
+        try {
+            for (const scale of [1, 1.5]) {
+                settings.gtk_xft_dpi = scale * 96 * 1024;
+
+                const panel = await planTransit();
+                const [width] = panel.measure(Gtk.Orientation.HORIZONTAL, -1);
+
+                JsUnit.assertTrue(`${scale}: ${width} px`, width <= 360);
+                assertLayoutWidth(`${scale}, transit`);
+                JsUnit.assertTrue(`${scale}: disclaimer`,
+                    child.measure(Gtk.Orientation.HORIZONTAL, -1)[1] <= 360);
+            }
+        } finally {
+            settings.gtk_xft_dpi = dpi;
+        }
+    },
+
     async toastFits() {
         const settings = window.get_settings();
         const dpi = settings.gtk_xft_dpi;

@@ -5,7 +5,7 @@ tests = ['addressTest', 'boundingBoxTest', 'colorTest', 'downloadsTest', 'epafTe
 # these need a display
 window_tests = ['headerButtonsTest', 'lowWindowTest', 'narrowSearchTest',
                 'narrowWindowTest', 'navigationTest', 'navigatorTest', 'sheetTest',
-                'undoTest', 'wideWindowTest']
+                'undoTest', 'wideWindowTest', 'widthTest']
 
 # suffix for source resources (so we get /org/gnome/Maps or
 # /org/gnome/Maps/Devel, depending on the profile)
@@ -78,8 +78,10 @@ if xvfb_run.found() and dbus_run_session.found()
     build_by_default: true,
   )
 
-  foreach test : window_tests
-    test(test, xvfb_run,
+  # everything has to fit in German too
+  foreach run : window_tests + ['widthTest de']
+    test = run.split(' ')[0]
+    test(run, xvfb_run,
          args: ['-a', '-s', '-screen 0 1280x1024x24', dbus_run_session, '--', 'sh',
                 test_wrapper,
                 'tests/@0@'.format(test),
@@ -93,13 +95,15 @@ if xvfb_run.found() and dbus_run_session.found()
          env: {
            'LANG': 'en_US.utf8',
            'LC_ALL': 'en_US.utf8',
+           'LANGUAGE': run.endswith(' de') ? 'de' : 'en',
+           'MAPS_TEST_LOCALEDIR': meson.project_build_root() / 'po',
            'GDK_BACKEND': 'x11',
            'GSK_RENDERER': 'cairo',
            'GTK_A11Y': 'none',
            'GDK_DEBUG': 'no-portals',
            'GSETTINGS_BACKEND': 'memory',
            'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(),
-           'XDG_DATA_HOME': meson.current_build_dir() / test + '-data',
+           'XDG_DATA_HOME': meson.current_build_dir() / run.underscorify() + '-data',
            'NO_AT_BRIDGE': '1',
          })
   endforeach

@@ -19,12 +19,18 @@
 
 // The main window on a desktop: places and routes in the sidebar
 
+import GLib from 'gi://GLib?version=2.0';
+import Gtk from 'gi://Gtk?version=4.0';
+import Pango from 'gi://Pango?version=1.0';
+
 const JsUnit = imports.jsUnit;
 
 globalThis.windowSize = [1000, 700];
 
-const {LATITUDE, application, getY, mapView, newPlace, run, settled, showRoute, window} =
+const {LATITUDE, application, getY, mapView, newPlace, planTransit, run, settled, showRoute,
+       until, window} =
     await import('./windowUtils.js');
+const {TransitStopRow} = await import('../src/transitStopRow.js');
 
 const tests = {
     async placeInSidebar() {
@@ -77,6 +83,49 @@ const tests = {
         JsUnit.assertEquals('placeView',
                             window.auxillaryView.stack.visible_child_name);
         JsUnit.assertTrue('to the route', back.visible);
+    },
+
+    // a phone gets two rows, and the window can be both
+    async transitPlannerInOneRow() {
+        const panel = await planTransit();
+        const label = window._auxillaryView.routeView._disclaimerLabel;
+        const buttons = [panel._transitTimeOptionsDropDown, panel._transitTimeButton,
+                         panel._transitDateButton, panel._transitParametersMenuButton];
+
+        for (const width of [1000, 360, 1000]) {
+            window.set_default_size(width, 700);
+            await until(`${width} px`, () => Math.abs(window.get_width() - width) < 12 &&
+                                             application.adaptive_mode === (width === 360));
+            await settled();
+            if (width === 360) {
+                window._openRoutePlanner();
+                await settled();
+            }
+
+            const bounds = buttons.map(button => button.compute_bounds(panel)[1]);
+            const rows = new Set(bounds.map(({origin}) => origin.y));
+
+            JsUnit.assertEquals(`${width}`, width === 360 ? 2 : 1, rows.size);
+            // the lines as they are in the text
+            JsUnit.assertEquals(`${width}`, width === 360, label.wrap);
+            if (width !== 360)
+                JsUnit.assertTrue(label.label.includes('third-party\nservices'));
+        }
+    },
+
+    // on a phone the times are below each other, and a word can break
+    async transitStopInOneRow() {
+        const time = GLib.DateTime.new_local(2031, 5, 28, 20, 48, 0);
+        const row = new TransitStopRow({
+            stop: { name: 'Hafen', departure: time,
+                    scheduledDeparture: time.add_minutes(-3) },
+            final: false, intermediate: true, colors: {} });
+        const list = window._auxillaryView.routeView._transitItineraryListBox;
+
+        list.append(row);
+        JsUnit.assertEquals(Gtk.Orientation.HORIZONTAL, row._timesBox.orientation);
+        JsUnit.assertEquals(Pango.WrapMode.WORD, row._nameLabel.wrap_mode);
+        list.remove(row);
     }
 };
 
