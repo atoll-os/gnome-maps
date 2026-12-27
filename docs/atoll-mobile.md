@@ -43,6 +43,8 @@ with stored tiles of a public place (the harbour of Bergen) and an invented rout
 | On the map only location, zoom in, zoom out (north when it is rotated), 44 px | - | - |
 | Messages appear above the buttons on the map, and move with the sheet | margins | - |
 | Results in the route planner below its entries, in the same sheet | `RouteResults` | Escape |
+| The time and the date of a trip by bus or train below "Leave By", 44 px high | - | - |
+| In a trip the planned time is above the new one, and a long word in the name of a stop can break | - | - |
 
 Zoom stays on the map: pinching needs the second hand.
 
@@ -117,6 +119,14 @@ Places without an OSM object had all the same ID in the place store. After a rou
 at another point used the first one. The ID is now the location.
 
 The store never wrote down which place was viewed last, as it called a function that does not exist.
+
+## Width
+
+Everything fits 360 px, upright and on its side, at 100 % and 150 % text, in English and German.
+`tests/widthTest.js` measures every view, dialog, menu and popover, and `meson test` runs it in both languages.
+
+Without Priel the menus are popovers, and three of them are wider at 150 % text: the main menu (371 px in English,
+391 px in German), the menu of the map and "More" of a place (370 px in German).
 
 ## Limits
 
