@@ -48,6 +48,10 @@ pkg.priel = GLib.getenv('MAPS_TEST_PRIEL') !== 'no';
 // use the settings schema from GSETTINGS_SCHEMA_DIR
 pkg.moduledir = 'resource:///org/gnome/Maps';
 pkg.initGettext();
+// that has the name of the test
+imports.gettext.bindtextdomain('gnome-maps', GLib.getenv('MAPS_TEST_LOCALEDIR') ??
+                                             pkg.localedir);
+imports.gettext.textdomain('gnome-maps');
 pkg.initFormat();
 
 const {Application} = await import('../src/application.js');
@@ -182,6 +186,25 @@ export function getTop(widget) {
 
 export function isFocused(widget) {
     return window.get_focus()?.is_ancestor(widget) ?? false;
+}
+
+// the planner for buses and trains, with a time and a date
+export async function planTransit() {
+    const {RouteQuery} = await import('../src/routeQuery.js');
+    const {routeQuery: query, routingDelegator} = Application;
+    const {routeView} = window._auxillaryView;
+    const panel = routeView._transitOptionsPanel;
+
+    // no network
+    routingDelegator._transitous.fetchFirstResults = () => {};
+    query.transportation = RouteQuery.Transportation.TRANSIT;
+    window._openRoutePlanner();
+    panel._transitTimeOptionsDropDown.selected = 1;
+    panel._updateTransitTimeValue(new Date(2031, 4, 28, 20, 48));
+    panel._updateTransitDateButton(GLib.DateTime.new_local(2031, 5, 28, 0, 0, 0));
+    await settled();
+
+    return panel;
 }
 
 export function showRoute() {

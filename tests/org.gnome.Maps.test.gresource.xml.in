@@ -23,6 +23,7 @@
     <file>urisTest.js</file>
     <file>utilsTest.js</file>
     <file>wideWindowTest.js</file>
+    <file>widthTest.js</file>
     <file>wikipediaTest.js</file>
     <file>windowUtils.js</file>
   </gresource>
