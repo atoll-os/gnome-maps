@@ -44,6 +44,24 @@ export class TransitOptionsPanel extends Gtk.Grid {
         this._initTransitOptions();
     }
 
+    /* the time and the date below the choice what they mean, where the panel is
+     * as wide as a phone
+     */
+    set twoRows(value) {
+        const layout = this.layout_manager;
+        const time = layout.get_layout_child(this._transitTimeButton);
+        const date = layout.get_layout_child(this._transitDateButton);
+
+        time.row = date.row = value ? 1 : 0;
+        time.column = value ? 0 : 1;
+        date.column = value ? 1 : 2;
+        // next to the button at the end of the first row
+        date.column_span = value ? 3 : 1;
+        this._transitTimeButton.margin_start = value ? 6 : 3;
+        this._transitDateButton.halign = value ? Gtk.Align.START :
+                                                 Gtk.Align.FILL;
+    }
+
     reset() {
         /* reset to indicate departure now and forget any previous manually
          * set time and date

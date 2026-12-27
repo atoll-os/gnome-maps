@@ -316,6 +316,23 @@ toast > button.text-button {
   padding: 0;
 }
 
+.narrow .transit-options button,
+.low .transit-options button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* a week is as wide as the names of its days */
+.narrow .transit-options calendar > header > button {
+  padding: 0;
+}
+
+.narrow .transit-options calendar > grid > label.day-name {
+  font-size: 80%;
+}
+
 /* the route planner */
 .narrow #sidebar-entry-list entry,
 .narrow #sidebar-entry-list button,
