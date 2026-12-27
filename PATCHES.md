@@ -58,6 +58,8 @@ to go upstream; offering one there is done by hand, not by an agent.
 | routeView: Fit itineraries with large text | Atoll | no | carried |
 | osmEditDialog: Let the location types wrap | Atoll | no | carried |
 | tests: Measure the width of every view | Atoll | no | carried |
+| transit: Fit the text of a phone into 360 px | Atoll | no | carried |
+| tests: Measure German and the text of a phone | Atoll | no | carried |
 | docs: Describe Atoll's changes | Atoll | no | only for Atoll, not upstream |
 
 Upstream's `51.3` (21 November 2026) is not in Debian sid as of 24 December 2026, so there is no `atoll-51.3` yet. Its
