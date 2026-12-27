@@ -27,6 +27,7 @@ import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 
 import * as Time from './time.js';
+import {stackTimes} from './stackedTimes.js';
 import {TransitRouteLabel} from './transitRouteLabel.js';
 import * as Transit from './transit/utils.js';
 import * as Utils from './utils.js';
@@ -52,6 +53,7 @@ export class TransitJunctureRow extends Gtk.ListBoxRow {
         this._setTimeLabels();
         this._updateStopLabel();
         this._setAgencyLink();
+        stackTimes(this, this._timesBox, this._scheduledTimeLabel, this._timeLabel);
 
         this._expanded = false;
 
@@ -179,6 +181,7 @@ GObject.registerClass({
                        'designationImage',
                        'designationLabel',
                        'timeLabel',
+                        'timesBox',
                        'scheduledTimeLabel',
                        'stopLabel',
                        'expandArrow',

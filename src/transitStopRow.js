@@ -25,7 +25,7 @@ import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 
-import {Application} from './application.js';
+import {stackTimes} from './stackedTimes.js';
 import * as Time from './time.js';
 import { TransitRowTrackSegment } from './transitRowTrackSegment.js';
 import * as Utils from './transit/utils.js';
@@ -83,28 +83,12 @@ export class TransitStopRow extends Gtk.ListBoxRow {
         })
         this._trackSegmentContainer.set_child(line);
 
-        // also when it moves between the sidebar and the sheet
-        this.connect('notify::root', () => this._updateLayout());
-    }
-
-    /* A long word and two times are wider than a phone with large text. There
-     * a word can break, and the times are below each other
-     */
-    _updateLayout() {
-        if (!this.root)
-            return;
-
-        const isSmall = Application.application.adaptive_mode ||
-                        this.root.has_css_class('low');
-
-        this._nameLabel.wrap_mode = isSmall ? Pango.WrapMode.WORD_CHAR :
-                                              Pango.WrapMode.WORD;
-        this._timesBox.orientation = isSmall ? Gtk.Orientation.VERTICAL :
-                                               Gtk.Orientation.HORIZONTAL;
-        this._timesBox.valign = isSmall ? Gtk.Align.CENTER : Gtk.Align.FILL;
-        this._scheduledTimeLabel.margin_bottom =
-            this._timeLabel.margin_top = isSmall ? 0 : 6;
-        this._scheduledTimeLabel.margin_end = isSmall ? 12 : 6;
+        // a long word is wider than a phone with large text
+        stackTimes(this, this._timesBox, this._scheduledTimeLabel, this._timeLabel,
+                   isSmall => {
+                       this._nameLabel.wrap_mode =
+                           isSmall ? Pango.WrapMode.WORD_CHAR : Pango.WrapMode.WORD;
+                   });
     }
 }
 
