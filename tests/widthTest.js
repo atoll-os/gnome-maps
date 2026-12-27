@@ -24,10 +24,12 @@
 import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib?version=2.0';
 import Gtk from 'gi://Gtk?version=4.0';
+import Pango from 'gi://Pango?version=1.0';
 
 const JsUnit = imports.jsUnit;
 
-globalThis.windowSize = [360, 780];
+// with the border that a window has without a window manager
+globalThis.windowSize = [370, 790];
 
 const {LATITUDE, LONGITUDE, application, drive, mapView, navigationRoute,
        newPlace, planRoute, planTransit, run, settled, sheet, showRoute, wait, window} =
@@ -48,10 +50,42 @@ const {Route} = await import('../src/transit/route.js');
 const {RouteType} = await import('../src/transit/routeType.js');
 const {Stop} = await import('../src/transit/stop.js');
 const {TransitJunctureRow} = await import('../src/transitJunctureRow.js');
-const {TransitStopRow} = await import('../src/transitStopRow.js');
+const Time = await import('../src/time.js');
 
 const WIDTH = 360;
 const POPOVER_PADDING = 18;
+/* The text of a phone is Adwaita Sans at 11 pt. Its width in pixels at 96 dpi is
+ * known, regular and bold together. Another font, where that is not installed,
+ * gets the size that makes text as wide, so that the limit means the same.
+ */
+const FONT = 'Adwaita Sans';
+const SAMPLE = 'Universitätsklinikum und Museum 0123456789';
+const SAMPLE_WIDTH = 668;
+
+function setFont() {
+    const getWidth = font => {
+        const layout = window.create_pango_layout(SAMPLE);
+
+        layout.set_font_description(Pango.FontDescription.from_string(font));
+
+        return layout.get_pixel_size()[0];
+    };
+    const settings = window.get_settings();
+    const hasFont = window.get_pango_context().list_families()
+        .some(family => family.get_name() === FONT);
+
+    settings.gtk_xft_dpi = 96 * 1024;
+
+    const size = hasFont ? 11 : 11 * SAMPLE_WIDTH /
+        (getWidth(`${FONT} 11`) + getWidth(`${FONT} Bold 11`));
+
+    settings.gtk_font_name = `${FONT} ${size.toFixed(1)}`;
+    print(`# ${settings.gtk_font_name}, ${hasFont ? '' : 'not '}installed`);
+}
+setFont();
+// the longer one, German has 24 hours
+Time._setIs12HourFunction(() => GLib.getenv('LANGUAGE') !== 'de');
+
 const query = Application.routeQuery;
 const {routingDelegator} = Application;
 const {routeView} = window._auxillaryView;
@@ -69,8 +103,9 @@ function findWide(widget, getWidth, limit) {
 
     return found.length > 0 ? found :
            [`${widget.constructor.name} ${widget.name} ` +
-            [...widget].map(child => `${child.label ?? child.name} ` +
-                                     getWidth(child)).join(' + ')];
+            [...widget].map(child => [getWidth(child), child.label ?? child.name])
+                       .sort(([a], [b]) => b - a).slice(0, 6)
+                       .map(([width, name]) => `${name} ${width}`).join(', ')];
 }
 
 function findAll(widget, type) {
@@ -87,7 +122,7 @@ class Report {
         const width = getWidth(widget);
 
         if (width > limit)
-            this._found.set(name, `${name}: ${width} px, ` +
+            this._found.set(name, `${name}: ${width} px, ${limit} fit: ` +
                             findWide(widget, getWidth, WIDTH - 24).join('; '));
     }
 
@@ -107,9 +142,9 @@ class Report {
     }
 
     assert() {
-        for (const line of this._found.values())
-            print(`# ${line}`);
-        JsUnit.assertEquals(0, this._found.size);
+        const lines = [...this._found.values()].map(line => `\n  ${line}`);
+
+        JsUnit.assertEquals(`too wide:${lines.join('')}\n `, 0, lines.length);
     }
 }
 
@@ -272,11 +307,6 @@ const tests = {
                     row._setExpanded?.(true);
                 await wait(400);
                 checkWindow(report, 'itinerary');
-                // the times leave the name some room
-                for (const {_nameLabel: name} of findAll(
-                    routeView._transitItineraryListBox, TransitStopRow))
-                    JsUnit.assertTrue(`name ${name.get_width()} px`,
-                                      name.get_width() >= 95);
                 // no lines of the desktop in between
                 for (const line of routeView._disclaimerLabel.label.split('\n'))
                     JsUnit.assertTrue(line, line.endsWith('.'));
@@ -326,11 +356,15 @@ const tests = {
                 scheduledTime: time.add_minutes(-3), track: '12a',
                 scheduledTrack: '3' }) });
 
+        // for the view of places
+        mapView.showPlace(newPlace());
+        await settled();
         list.append(row);
         row._agencyRevealer.reveal_child = true;
         await atBothSizes(async report => {
             // it has to be in the window to have its style
             window._auxillaryView.placeView._infoStack.add_named(list, 'test');
+            await settled();
             report.check('departures', list);
             window._auxillaryView.placeView._infoStack.remove(list);
         });

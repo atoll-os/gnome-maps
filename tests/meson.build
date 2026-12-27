@@ -93,8 +93,8 @@ if xvfb_run.found() and dbus_run_session.found()
          # they wait for animations, side by side on a busy machine
          timeout: 300,
          env: {
-           'LANG': 'en_US.utf8',
-           'LC_ALL': 'en_US.utf8',
+           'LANG': run.endswith(' de') ? 'de_DE.utf8' : 'en_US.utf8',
+           'LC_ALL': run.endswith(' de') ? 'de_DE.utf8' : 'en_US.utf8',
            'LANGUAGE': run.endswith(' de') ? 'de' : 'en',
            'MAPS_TEST_LOCALEDIR': meson.project_build_root() / 'po',
            'GDK_BACKEND': 'x11',

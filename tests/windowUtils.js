@@ -305,7 +305,7 @@ export async function run(tests) {
 }
 
 async function runAll(tests) {
-    let failed = 0;
+    const failed = [];
 
     await until('window', () => window.get_mapped() && mapView.get_height() > 0);
     await settled();
@@ -318,11 +318,17 @@ async function runAll(tests) {
             await test();
             print(`ok - ${name}`);
         } catch (e) {
-            failed++;
-            print(`not ok - ${name}: ${e.comment ?? ""} ${e.message ?? e}\n${e.stack ?? ''}`);
+            const line = `not ok - ${name}: ${e.comment ?? ""} ${e.message ?? e}`;
+
+            failed.push(line);
+            print(`${line}\n${e.stack ?? ''}`);
         }
         await reset();
     }
 
-    return failed;
+    // below all warnings, where a log is read first
+    if (failed.length > 0)
+        printerr(`\n${failed.length} failed:\n${failed.join('\n')}`);
+
+    return failed.length;
 }

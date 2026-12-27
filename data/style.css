@@ -329,6 +329,10 @@ toast > button.text-button {
   padding: 0;
 }
 
+.narrow .transit-options calendar > header {
+  font-size: 90%;
+}
+
 .narrow .transit-options calendar > grid > label.day-name {
   font-size: 80%;
 }

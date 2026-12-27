@@ -125,8 +125,13 @@ The store never wrote down which place was viewed last, as it called a function 
 Everything fits 360 px, upright and on its side, at 100 % and 150 % text, in English and German.
 `tests/widthTest.js` measures every view, dialog, menu and popover, and `meson test` runs it in both languages.
 
-Without Priel the menus are popovers, and three of them are wider at 150 % text: the main menu (371 px in English,
-391 px in German), the menu of the map and "More" of a place (370 px in German).
+It uses the text of a phone, Adwaita Sans at 11 pt. Where that is not installed, another font gets the size that makes
+text as wide. That is close, not the same: only a run with Adwaita Sans finds the last few pixels. A clean build
+environment has no German locale, and gettext translates nothing in the C locale. `tests/test-wrapper.sh.in` gives
+C.UTF-8 the name of the missing one.
+
+Without Priel the menus are popovers, and three of them are wider at 150 % text: the main menu (403 px in English,
+424 px in German), the menu of the map and "More" of a place (400 px in German).
 
 ## Limits
 

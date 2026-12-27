@@ -127,6 +127,7 @@
     <file>sheetHandle.js</file>
     <file>shortPrintLayout.js</file>
     <file>speech.js</file>
+    <file>stackedTimes.js</file>
     <file>storedRoute.js</file>
     <file>thumbnails.js</file>
     <file>time.js</file>

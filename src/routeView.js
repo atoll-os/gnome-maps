@@ -47,7 +47,7 @@ const ID_BIKE = 'bike';
 const ID_TRANSIT = 'transit';
 
 // how wide the text about the timetables is at most on a phone, in characters
-const DISCLAIMER_CHARS = 24;
+const DISCLAIMER_CHARS = 22;
 
 export class RouteView extends Gtk.Box {
 
