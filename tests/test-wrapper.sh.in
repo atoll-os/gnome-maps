@@ -2,6 +2,20 @@
 
 echo "GI_TYPELIB_PATH=$GI_TYPELIB_PATH"
 
+# gettext translates nothing in the C locale, which is all a clean build
+# environment has. C.UTF-8 under the name of the missing one is enough for it
+charmap=$(locale charmap 2>&1)
+case $charmap in
+*"Cannot set"*)
+  if [ -d /usr/lib/locale/C.utf8 ]; then
+    LOCPATH=$(mktemp -d)
+    export LOCPATH
+    trap 'rm -rf "$LOCPATH"' EXIT
+    ln -s /usr/lib/locale/C.utf8 "$LOCPATH/$LC_ALL"
+  fi
+  ;;
+esac
+
 GI_TYPELIB_PATH="$GI_TYPELIB_PATH${GI_TYPELIB_PATH:+:}@LIBMAPS_DIR@" \
 LD_LIBRARY_PATH="$LD_LIBRARY_PATH${LD_LIBRARY_PATH:+:}@LIBMAPS_DIR@" \
 @GJS@ "$@"
